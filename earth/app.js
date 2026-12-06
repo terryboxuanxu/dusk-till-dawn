@@ -1,7 +1,7 @@
 import {HOUR, sunVector, altitude, dateKey as zoneDateKey, addDays, zonedTime as zoneTime, clockParts} from './solar.js';
 const REF=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 const dateKey=(d,z=REF)=>zoneDateKey(d,z), zonedTime=(k,h=0,z=REF)=>zoneTime(k,h,z);
-import {earthView} from './earth.js?v=points1';
+import {earthView} from './earth.js?v=seam1';
 import {airportLayer} from './airports.js?v=big1';
 const el=id=>document.getElementById(id);
 const canvas=el('map');

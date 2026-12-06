@@ -10,6 +10,7 @@ export async function earthView(canvas) {
   const [world,lights,region,localLights,atmosphere,terrain]=await Promise.all(
     ['day-globe-medium.jpg','night-globe.jpg','day-us.jpg','night-us.jpg','atmosphere.webp','terrain.webp']
       .map(file=>loader.loadAsync('./assets/'+file)));
+  for(const tex of [world,lights,atmosphere])tex.wrapS=THREE.RepeatWrapping;
   const uniforms={terrain:{value:terrain},terrainReady:{value:1},atmosphere:{value:atmosphere},
     world:{value:world},lights:{value:lights},region:{value:region},localLights:{value:localLights},regionReady:{value:1}};
   Object.assign(uniforms,{
@@ -61,13 +62,15 @@ export async function earthView(canvas) {
         float z=sqrt(1.-r2), c=cos(center.y),s=sin(center.y);
         float lat=asin(disc.y*c+z*s);
         float lon=center.x+atan(disc.x,z*c-disc.y*s);
-        vec2 globe=vec2(fract(lon/6.2831853+.5),lat/3.14159265+.5);
+        // Unwrapped longitude + repeat wrapping avoids a mipmap seam at 180°.
+        vec2 globe=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
+        vec2 globeW=vec2(fract(globe.x),globe.y);
         vec2 local=(degrees(vec2(lon,lat))-vec2(-132.,20.))/vec2(72.,36.);
         vec2 edge=min(local,1.-local);
         float inset=regionReady*smoothstep(0.,.025,min(edge.x,edge.y));
         vec3 day=mix(texture2D(world,globe).rgb,texture2D(region,local).rgb,inset);
         vec3 night=mix(texture2D(lights,globe).rgb,texture2D(localLights,local).rgb,inset);
-        vec2 overviewUV=(vec2(globe.x*360.-180.,degrees(lat))-overviewRect.xy)/overviewRect.zw;
+        vec2 overviewUV=(vec2(globeW.x*360.-180.,degrees(lat))-overviewRect.xy)/overviewRect.zw;
         vec2 overviewEdge=min(overviewUV,1.-overviewUV);
         night=mix(night,texture2D(nightOverview,overviewUV).rgb,overviewReady*smoothstep(0.,.02,min(overviewEdge.x,overviewEdge.y)));
         #ifdef DETAIL
@@ -94,7 +97,7 @@ export async function earthView(canvas) {
         float direct=sqrt(max(illumination,0.));
         day*=.63+.52*direct;
         #ifdef DETAIL
-        vec2 demUV=(vec2(globe.x*360.-180.,degrees(lat))-elevationCorner)/18.;
+        vec2 demUV=(vec2(globeW.x*360.-180.,degrees(lat))-elevationCorner)/18.;
         vec2 dx=vec2(1./1080.,0.);
         float eastRise=texture2D(detailElevation,demUV+dx).r-texture2D(detailElevation,demUV-dx).r;
         float northRise=texture2D(detailElevation,demUV+dx.yx).r-texture2D(detailElevation,demUV-dx.yx).r;
