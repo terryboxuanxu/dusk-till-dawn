@@ -417,14 +417,14 @@ function renderSeat() {
   const box = el('seat-body'); box.replaceChildren();
   const line = (icon, title, sub) => {
     const d = document.createElement('div'); d.className = 'seat-line';
-    d.innerHTML = '<span class="seat-icon"></span><div><b></b><span></span></div>';
-    d.querySelector('.seat-icon').textContent = icon; d.querySelector('b').textContent = title; d.querySelector('div span').textContent = sub;
+    d.innerHTML = '<span class="seat-icon"></span><div class="seat-text"><b></b><span></span></div>';
+    d.querySelector('.seat-icon').textContent = icon; d.querySelector('b').textContent = title; d.querySelector('.seat-text > span').textContent = sub;
     box.append(d);
   };
   for (const ev of seat.events) {
     const legNote = trip.legs.length > 1 ? ' · leg ' + (ev.leg + 1) : '';
     line(ev.kind === 'sunrise' ? '☀︎' : '☾', (ev.kind === 'sunrise' ? 'Sunrise' : 'Sunset') + ' on the ' + ev.side + ' side',
-      fmtDur(ev.after) + ' after departure' + legNote + ' · ' + clockParts(new Date(ev.mid), trip.o[3]).time + ' ' + trip.origin + ' time');
+      fmtDur(ev.after) + ' after departure' + legNote + ' · ' + clockParts(new Date(+trip.departure + ev.after * 60000), trip.o[3]).time + ' ' + trip.origin + ' time');
   }
   if (!seat.events.length) {
     const holder = document.createElement('div'); box.append(holder);
