@@ -1,5 +1,5 @@
 import {HOUR, sunVector, dateKey as zoneDateKey, addDays, zonedTime as zoneTime, clockParts} from './solar.js';
-import {earthView} from './earth.js?v=seam1';
+import {earthView} from './earth.js?v=seam2';
 import {airportLayer} from './airports.js?v=metal1';
 import {airports as catalog, matches, parseTrip, makeTrip, tripOptions, tripState, localStamp, drawTrip,
   sunSamples, windowSeat, hubImpact} from './route.js?v=metal1';

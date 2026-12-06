@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 
-import {nightDetails} from './night-details.js';
+import {nightDetails} from './night-details.js?v=match1';
 import {surfaceDetails} from './details.js?v=night2';
 export async function earthView(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true});

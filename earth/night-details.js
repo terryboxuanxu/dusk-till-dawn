@@ -11,7 +11,7 @@ export function nightDetails(scene, common, loader){
  uniform vec3 bounds,sun;
  uniform vec2 center,size;
  uniform float radius,progress,opacity;
- uniform sampler2D lamp;
+ uniform sampler2D lamp,world,atmosphere;
  void main(){
    vec2 disc=(screen-vec2(.5,.5+.012*progress))*size/radius;
    float z2=1.-dot(disc,disc); if(z2<=0.)discard;
@@ -21,10 +21,19 @@ export function nightDetails(scene, common, loader){
    vec2 uv=(vec2(mod(degrees(lon)+180.,360.)-180.,degrees(lat))-bounds.xy)/bounds.z;
    if(min(uv.x,uv.y)<0.||max(uv.x,uv.y)>1.)discard;
    float light=dot(sun,vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon)));
-   float darkness=1.-smoothstep(-.16,.04,light);
+   // Only take over in deep night, where the base globe is pure night too;
+   // through dusk the base shows, so tiled and untiled areas match.
+   float darkness=1.-smoothstep(-.16,-.05,light);
    if(darkness<.001)discard;
+   // Same moonlit-surface floor as the base globe (earth.js), so snow does not
+   // look brighter where a tile is missing.
+   vec2 globe=vec2(lon/6.2831853+.5,lat/3.14159265+.5);
+   vec3 air=texture2D(atmosphere,globe).rgb;
+   vec3 sea=vec3(.026,.071,.125)+air.b*vec3(.13,.34,.53);
+   vec3 ground=mix(texture2D(world,globe).rgb,sea,.72*smoothstep(.45,.95,air.g));
+   float luma=dot(ground,vec3(.2126,.7152,.0722));
    vec3 rgb=texture2D(lamp,uv).rgb;
-   rgb=max(rgb,vec3(.032,.052,.086));
+   rgb=max(rgb,vec3(.024,.044,.082)+luma*vec3(.055,.085,.13));
    float warm=exp(-pow(abs(light+.012)/.105,2.));
    rgb+=warm*vec3(.075,.031,.008);
    gl_FragColor=vec4(rgb*(.83+.17*z),darkness*opacity);
