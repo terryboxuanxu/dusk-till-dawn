@@ -391,3 +391,11 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
   .sp-aisle{width:12px}
   .seat-page .segmented{display:inline-flex}
 }
+/* seat page: airline choice and city views */
+.sp-airline-row{align-items:flex-start;flex-direction:column;gap:6px}
+.sp-airlines{max-width:100%}
+.sp-airlines .option{padding:6px 10px}
+.lg.city{background:rgba(150,200,255,.12);border-color:rgba(160,205,255,.75);box-shadow:inset 0 -3px 0 rgba(160,205,255,.8)}
+.sp-seat.win.city{box-shadow:inset 0 -2px 0 rgba(160,205,255,.9)}
+.sp-cityside{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px}
+.sp-cityside .sp-sunside{position:static;margin:0 6px;color:#b9dcff}
