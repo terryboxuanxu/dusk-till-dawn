@@ -26,7 +26,7 @@ The project grew out of the 2026 #30DayMapChallenge. Each feature notes the chal
 |---|---|---|
 | 01 | Points | The 50 busiest airports on the globe; hover for a name, tap for a card (`earth/airports.js`) |
 | 02 | Lines | Great-circle flight paths, lit behind the aircraft |
-| 05 | Senses: Sight | Window seat: which side sees sunrise or sunset, marked on the route |
+| 05 | Senses: Sight | Seat page: typical aircraft (switchable), First/Business/Economy seat maps, own livery, and an illustrated window view with the real sun, moon, NASA imagery below and sunrise/sunset side |
 | 12 | Power | “What if this hub closed?” on each airport card, within this directory |
 | 13 | Interactions | Airport → trip → options → timeline → clock, all on one screen |
 | 17 | Light & dark | One rotating globe with world clocks |

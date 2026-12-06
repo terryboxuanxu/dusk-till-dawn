@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#05070a">
   <meta name="description" content="Sunlight, city lights and long-haul flights on one interactive Earth.">
   <title>Dusk Till Dawn</title>
-  <link rel="stylesheet" href="./ui.css?v=clear1">
+  <link rel="stylesheet" href="./ui.css?v=seat5">
 </head>
 <body>
 <main id="experience" aria-label="Interactive Earth with day, night and flights">
@@ -76,11 +76,11 @@
           <button id="print-trip" class="chip metal">Print trip card</button>
         </div>
 
-        <details class="section" id="seat-section" open>
-          <summary>Window seat</summary>
+        <div class="seat-cta" id="seat-section">
+          <div class="seat-cta-head"><span>Window seat</span></div>
           <div id="seat-body"></div>
-          <p class="note">Modelled from the sun’s position along a great-circle path. Actual routing, aircraft, seat layout and cloud change what you see.</p>
-        </details>
+          <button type="button" id="open-seat" class="primary seat-open-btn">Choose seat · look outside</button>
+        </div>
 
         <details class="section">
           <summary>Body clock</summary>
@@ -100,6 +100,7 @@
     </div>
   </aside>
 
+  <section id="seat-page" class="seat-page" hidden aria-label="Choose your seat"></section>
   <section id="airport-card" class="card glass interface" hidden aria-live="polite"></section>
   <section id="region-detail" class="popover glass interface" hidden></section>
 
@@ -158,6 +159,6 @@
 <article id="print-card" aria-hidden="true"></article>
 
 <script src="./vendor/suncalc.js"></script>
-<script type="module" src="./app.js?v=seat1"></script>
+<script type="module" src="./app.js?v=seat5"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ import {earthView} from './earth.js?v=seam2';
 import {airportLayer} from './airports.js?v=metal1';
 import {airports as catalog, matches, parseTrip, makeTrip, tripOptions, tripState, localStamp, drawTrip,
   sunSamples, windowSeat, hubImpact} from './route.js?v=metal1';
+import {seatPage} from './seat.js?v=4';
 
 const REF = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const dateKey = (d, z = REF) => zoneDateKey(d, z), zonedTime = (k, h = 0, z = REF) => zoneTime(k, h, z);
@@ -212,12 +213,13 @@ canvas.onkeydown = e => {
 addEventListener('keydown', e => {
   const typing = e.target.closest('input,select,textarea,dialog');
   if (e.key === 'Escape') {
+    if (seats.open_) { closeSeats(); return; }
     if (!el('airport-card').hidden) selectAirport(null);
     else if (!el('date-panel').hidden) el('date-panel').hidden = true;
     else if (trip && !typing) clearTrip();
     return;
   }
-  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (typing || e.metaKey || e.ctrlKey || e.altKey || seats.open_) return;
   if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playing = !playing; update(); }
   else if (e.key === 'a' || e.key === 'A') setAirports(!showAirports);
   else if (e.key === 'h' || e.key === 'H') toggleUI();
@@ -318,6 +320,7 @@ function startTrip(codes, departure = instant) {
   renderOptions(); renderSeat(); updateTrip();
 }
 function clearTrip() {
+  if (seats.open_) seats.close();
   trip = sun = seat = null; target = null;
   el('flight-info').hidden = true; el('clear-route').hidden = true; el('picker-error').hidden = true;
   fields.forEach(f => f.value = '');
@@ -413,6 +416,11 @@ passCanvas.onkeydown = e => {
 };
 
 // ---------- Day 05 · window seat ----------
+const seats = seatPage(el('seat-page'), {fmtDur, onClose: () => closeSeats()});
+function openSeats(saved) { if (!trip) return; seats.open({trip, sun, seat}, instant, saved); }
+function closeSeats() { seats.close(); el('open-seat').focus(); }
+el('open-seat').onclick = () => openSeats();
+addEventListener('resize', () => seats.resize());
 function renderSeat() {
   const box = el('seat-body'); box.replaceChildren();
   const line = (icon, title, sub) => {
@@ -519,6 +527,8 @@ try {
   const f = parseTrip(new URLSearchParams(location.search).get('flight'));
   airportLayer(overlay).then(l => { airports = l; }).catch(() => { el('airport-toggle').disabled = true; toast('Airport points could not load. Flights still work.'); });
   if (f) { fields[0].value = f[0]; fields[1].value = f.at(-1); startTrip(f); }
+  const savedSeat = new URLSearchParams(location.search).get('seat');
+  if (f && savedSeat) openSeats(savedSeat);
   el('loading').hidden = true; document.body.classList.add('intro-running');
   const enter = () => { el('welcome').close(); introStart = performance.now(); el('skip-camera').hidden = reduced; if (reduced) start(); requestAnimationFrame(frame); };
   render(0, lon, lat, zoom, sunVector(new Date(instant)), 'World');
