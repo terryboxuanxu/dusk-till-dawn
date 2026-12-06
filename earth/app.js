@@ -2,7 +2,7 @@ import {HOUR, sunVector, altitude, dateKey as zoneDateKey, addDays, zonedTime as
 const REF=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 const dateKey=(d,z=REF)=>zoneDateKey(d,z), zonedTime=(k,h=0,z=REF)=>zoneTime(k,h,z);
 import {earthView} from './earth.js?v=points1';
-import {airportLayer} from './airports.js?v=top50';
+import {airportLayer} from './airports.js?v=big1';
 const el=id=>document.getElementById(id);
 const canvas=el('map');
 let instant=zonedTime(dateKey(new Date()),12), playing=false, speed=1, zoom=1, lon=-96,lat=38, selection=null;
@@ -32,7 +32,7 @@ function update(){
  el('region-detail').textContent=r.name+' · Solar altitude '+altitude(d,r.lat,r.lon).toFixed(1)+'° · Sunrise '+clockParts(times.sunrise,r.zone).time+' · Sunset '+clockParts(times.sunset,r.zone).time;}
 }
 function frame(now){
- if(!intro && playing)instant+=(now-previous)*speed*HOUR/500;previous=now;
+ if(!intro && playing)instant+=(now-previous)*speed*HOUR/1000;previous=now;
  const progress=intro?Math.max(0,Math.min(1,(now-introStart)/5000)):1;
  render(progress,lon,lat,zoom,sunVector(new Date(instant)),'World');
  if(airports&&render.view)airports.draw(render.view,showAirports);

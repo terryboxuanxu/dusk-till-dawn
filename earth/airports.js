@@ -26,8 +26,7 @@ export async function airportLayer(canvas) {
     const scale = v.radius / Math.min(v.w, v.h);
     const minSize = 1;
     const fade = Math.min(1, v.progress * 1.4);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const p of pts) {
+        for (const p of pts) {
       p.on = false;
       if (p.size < minSize) continue;
       const d = p.lon - v.cx, cd = Math.cos(d);
@@ -37,22 +36,32 @@ export async function airportLayer(canvas) {
       p.y = oy - (cc * p.sl - sc * p.cl * cd) * v.radius;
       if (p.x < -10 || p.y < -10 || p.x > v.w + 10 || p.y > v.h + 10) continue;
       p.on = true;
-      const limb = Math.min(1, depth * 4) * (0.35 + 0.65 * fade);
-      const r = 2.2 * Math.min(1.4, 0.9 + scale * 0.1);
-      ctx.fillStyle = `rgba(110,200,255,${0.12 * limb})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.8, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgba(200,235,255,${0.8 * limb})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
+    // Dark ring + bright core: readable over both daylight imagery and city lights.
+    for (const p of pts) {
+      if (!p.on) continue;
+      const limb = Math.min(1, (sc * p.sl + cc * p.cl * Math.cos(p.lon - v.cx)) * 4) * (0.35 + 0.65 * fade);
+      const r = 4 * Math.min(1.3, 0.9 + scale * 0.1);
+      ctx.globalAlpha = limb;
+      ctx.fillStyle = 'rgba(80,190,255,.22)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.4, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(3,10,20,.85)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#7fd3ff';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.45, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     if (selected?.on) {
       const p = selected;
       ctx.strokeStyle = '#e8f6ff'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, 7); ctx.stroke();
       ctx.font = '600 12px "DM Sans", Arial, sans-serif';
       ctx.textBaseline = 'middle';
       const label = p.iata + '  ' + (p.city || p.name);
-      const tx = p.x + 12, tw = ctx.measureText(label).width;
+      const tx = p.x + 15, tw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(5,10,16,.72)';
       ctx.fillRect(tx - 6, p.y - 11, tw + 12, 22);
       ctx.fillStyle = '#eef6fb';
@@ -61,7 +70,7 @@ export async function airportLayer(canvas) {
   }
 
   function hit(x, y) {
-    let best = null, bd = 10 * 10;
+    let best = null, bd = 22 * 22;
     for (const p of pts) {
       if (!p.on) continue;
       const d = (p.x - x) ** 2 + (p.y - y) ** 2;
