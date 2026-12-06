@@ -6,7 +6,7 @@ Everything happens on one page, `earth/`:
 
 - Day and night on a rotating globe, with world clocks
 - The 50 busiest airports as points
-- A trip: pick two airports, compare nonstop and one-stop options, and watch the flight on the same clock
+- A trip: pick two airports, compare nonstop and one-stop options, watch the flight on the same clock, see which window catches the sunrise, and print a trip card
 
 Old `flight/` and `network/` links redirect to `earth/` and keep their `?flight=` route.
 
@@ -24,11 +24,17 @@ The project grew out of the 2026 #30DayMapChallenge. Each feature notes the chal
 
 | Day | Theme | Where it lives |
 |---|---|---|
-| 01 | Points | Airports layer on Earth: the 50 busiest airports (`earth/airports.js`, reading `flight/airport-catalog.js`) |
-| 17 | Light & dark | Earth: one rotating globe with world clocks |
-| 02 | Lines | Great-circle flight paths on the globe |
-| 24 | Network | One-stop options inside the trip panel |
-| 28 | Senses: Feeling | Body clock vs destination clock in the trip panel, with your usual sleep hours |
+| 01 | Points | The 50 busiest airports on the globe; hover for a name, tap for a card (`earth/airports.js`) |
+| 02 | Lines | Great-circle flight paths, lit behind the aircraft |
+| 05 | Senses: Sight | Window seat: which side sees sunrise or sunset, marked on the route |
+| 12 | Power | “What if this hub closed?” on each airport card, within this directory |
+| 13 | Interactions | Airport → trip → options → timeline → clock, all on one screen |
+| 17 | Light & dark | One rotating globe with world clocks |
+| 18 | NULL | Every empty state explains why: no fare, not in directory, no sunrise, zero impact, load failure |
+| 24 | Network | Nonstop and one-stop options in the trip panel |
+| 25 | Is this a map? | Boarding-pass timeline: the trip in absolute time, coloured by the sky outside |
+| 28 | Senses: Feeling | Body clock vs destination clock, with your usual sleep hours |
+| 30 | Pen & paper | Printable trip card with a route sketch and space for notes |
 
 Early static maps (Days 1–7) remain in the original challenge repository.
 

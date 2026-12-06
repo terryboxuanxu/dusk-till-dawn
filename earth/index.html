@@ -1,41 +1,163 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#030609">
-  <meta name="description" content="Follow sunlight and satellite-observed city lights across America. An interactive solar-driven day and night simulation.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#05070a">
+  <meta name="description" content="Sunlight, city lights and long-haul flights on one interactive Earth.">
   <title>Dusk Till Dawn</title>
-  <link rel="stylesheet" href="./style.css?v=jet1">
+  <link rel="stylesheet" href="./ui.css?v=metal2">
 </head>
 <body>
-  <main id="experience" aria-label="Interactive sunlight and night-light globe">
-    <canvas id="map" aria-label="Satellite map. Tap to play or pause. Drag to pan, scroll or pinch to zoom. Arrow keys pan. Double-click to reset." tabindex="0"></canvas>
-    
-    <canvas id="zones" aria-hidden="true"></canvas><canvas id="airports" aria-hidden="true"></canvas>
-    <header class="site-header interface">
-      <div class="brand"><h1>Dusk Till Dawn</h1><p id="view-name">Day and night, worldwide</p><section id="flight-panel" class="glass flight-panel" aria-label="Flight"><form id="picker" autocomplete="off"><input id="from" aria-label="Departure airport" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" placeholder="From · city or code"><span class="arrow" aria-hidden="true">→</span><input id="to" aria-label="Arrival airport" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" placeholder="To · city or code"><button id="show-route">Fly</button><div id="suggestions" role="listbox" hidden></div></form><p id="picker-error" class="picker-error" role="alert" hidden></p><div id="flight-info" hidden><div class="flight-ends"><div><small id="dep-code"></small><b id="dep-time"></b></div><div class="mid"><small id="flight-dist"></small><b id="flight-elapsed"></b></div><div><small id="arr-code"></small><b id="arr-time"></b></div></div><div class="jetlag" aria-label="Body clock and destination time"><div class="jl-row"><span class="jl-label" id="jl-body-label">Body · origin time</span><div class="jl-bar" id="jl-body"><i class="jl-now"></i></div><b id="jl-body-time"></b></div><div class="jl-row"><span class="jl-label" id="jl-dest-label">Destination</span><div class="jl-bar" id="jl-dest"><i class="jl-now"></i></div><b id="jl-dest-time"></b></div><p class="jl-status" id="jl-status" aria-live="polite"></p><p class="jl-settings">Usual sleep <select id="jl-bed" aria-label="Usual bedtime"><option value="0">00:00</option><option value="1">01:00</option><option value="2">02:00</option><option value="3">03:00</option><option value="4">04:00</option><option value="5">05:00</option><option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select> to <select id="jl-wake" aria-label="Usual wake time"><option value="0">00:00</option><option value="1">01:00</option><option value="2">02:00</option><option value="3">03:00</option><option value="4">04:00</option><option value="5">05:00</option><option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select></p></div><div id="trip-options" class="trip-options" aria-label="Route options"></div><p id="options-note" class="flight-note"></p><input id="flight-progress" type="range" min="0" max="1" step="0.001" value="0" aria-label="Flight progress"><div class="flight-actions"><button id="depart-now" class="text-button">↶ Depart now</button><button id="clear-route" class="text-button">Clear</button></div><p class="flight-note">Simulated great-circle flights at constant speed. Nonstop links from a November 2026 route snapshot; schedules and connections are not checked. Departure uses the time on the clock.</p></div></section></div>
-      <div class="top-actions"><button id="airport-toggle" class="glass mode-link layer-toggle" aria-pressed="true" title="Show or hide airports (A)"><span class="toggle-dot"></span>Airports</button><button id="info-button" class="icon-button glass" aria-label="About the imagery and simulation" title="About this map">i</button><button id="hide-button" class="icon-button glass" aria-label="Hide controls" title="Hide controls (H)">◱</button></div>
-    </header>
-    
-    <dialog id="welcome" class="glass"><small>EARTH &amp; AIR TRAVEL</small><h2>Dusk Till Dawn</h2><p>Watch daylight move around the whole planet. Then follow a flight from New York to Tokyo and unfold its route from a globe into a flat map.</p><button id="explore">Explore →</button></dialog>
-    <button id="skip-camera" class="glass mode-link" hidden>Skip ↗</button>
-    <div id="loading" role="status"><span class="loader"></span><span id="loading-text">Preparing the planet</span></div>
-    <section id="error" class="glass" hidden role="alert"><h2>The map could not load.</h2><p id="error-message"></p><button id="retry">Try again</button></section>
-    <section id="airport-detail" class="glass airport-detail interface" hidden aria-live="polite"></section><section id="region-detail" class="glass region-detail interface" hidden aria-label="Time zone details"></section>
-    <section class="control-deck interface glass" aria-label="Date, time zones, and playback">
-      <div id="region-clocks" class="region-clocks" aria-label="Regional clocks"></div>
-      <div class="transport">
-        <div class="timeline-heading"><div class="date-controls"><button id="date-button" class="text-button" aria-label="Choose simulation date"><span id="date-label">NOV 17, 2026</span><span class="chevron">⌄</span></button><span id="reference-label">YOUR TIME</span></div><div class="current-time"><span id="main-time">12:00</span><span id="main-zone">EST</span></div></div>
-        <div class="timeline-row"><button id="play" class="play-button" aria-label="Play simulation" title="Play / pause (Space)">▶</button><div class="slider-wrap"><input id="timeline" type="range" min="0" max="1" step="0.0001" aria-label="Time of day in your time zone"><div id="ticks" class="ticks" aria-hidden="true"></div></div></div>
-        <div class="timeline-footer"><div class="playback-settings"><button id="restart" class="text-button" aria-label="Restart current day">↶ <span>Restart day</span></button><select id="speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1× · 1 hr / 1 sec</option><option value="2">2×</option></select></div><button id="zone-toggle" class="text-button" aria-pressed="false"><span class="toggle-dot"></span>Time zones</button></div>
+<main id="experience" aria-label="Interactive Earth with day, night and flights">
+  <canvas id="map" tabindex="0" aria-label="Globe. Drag to turn, scroll or pinch to zoom, arrow keys to pan, double-click to reset. Space plays or pauses time."></canvas>
+  <canvas id="airports" aria-hidden="true"></canvas>
+
+  <header class="topbar interface">
+    <div class="brand">
+      <h1>Dusk Till Dawn</h1>
+      <p>Day and night, worldwide</p>
+    </div>
+    <div class="top-actions">
+      <button id="airport-toggle" class="chip metal" aria-pressed="true" title="Show or hide airports (A)"><span class="switch" aria-hidden="true"></span>Airports</button>
+      <button id="info-button" class="round metal" aria-label="About this map" title="About">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 9v5M10 6.2v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <button id="hide-button" class="round metal" aria-label="Hide controls" title="Hide controls (H)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7V4.5a1 1 0 0 1 1-1H7M13 3.5h2.5a1 1 0 0 1 1 1V7M16.5 13v2.5a1 1 0 0 1-1 1H13M7 16.5H4.5a1 1 0 0 1-1-1V13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Trip planner: Flight + Network + Days 05, 25, 28, 30 -->
+  <aside id="trip" class="sheet glass interface" aria-label="Plan a flight">
+    <button id="sheet-toggle" class="sheet-head" aria-expanded="true" aria-controls="trip-body">
+      <span class="grip" aria-hidden="true"></span>
+      <span id="trip-summary" class="trip-summary">Plan a flight</span>
+      <span class="chev" aria-hidden="true"></span>
+    </button>
+    <div id="trip-body" class="sheet-body">
+      <form id="picker" autocomplete="off">
+        <div class="fields">
+          <label class="field"><span>From</span><input id="from" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" placeholder="City or airport code"></label>
+          <button type="button" id="swap" class="swap metal" aria-label="Swap departure and arrival" title="Swap">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5v13M7 16.5 4.5 14M7 16.5 9.5 14M13 16.5v-13M13 3.5 10.5 6M13 3.5 15.5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <label class="field"><span>To</span><input id="to" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" placeholder="City or airport code"></label>
+        </div>
+        <div class="picker-actions">
+          <button id="show-route" class="primary">Fly</button>
+          <button type="button" id="clear-route" class="ghost" hidden>Clear trip</button>
+        </div>
+        <div id="suggestions" role="listbox" hidden></div>
+      </form>
+      <div id="picker-error" hidden></div>
+
+      <div id="flight-info" hidden>
+        <div class="ends">
+          <div><small id="dep-code"></small><b id="dep-time"></b></div>
+          <div class="ends-mid"><small id="flight-dist"></small><b id="flight-elapsed"></b></div>
+          <div><small id="arr-code"></small><b id="arr-time"></b></div>
+        </div>
+
+        <div class="options-wrap">
+          <div id="trip-options" class="options" role="radiogroup" aria-label="Route options"></div>
+          <p id="options-note" class="note"></p>
+        </div>
+
+        <div class="pass" aria-label="Trip timeline">
+          <div class="pass-head"><span>Timeline</span><span id="pass-now"></span></div>
+          <canvas id="pass" tabindex="0" role="slider" aria-label="Trip progress. Drag to move the aircraft." aria-valuemin="0" aria-valuemax="100"></canvas>
+          <div class="pass-foot"><span id="pass-start"></span><span id="pass-mid"></span><span id="pass-end"></span></div>
+        </div>
+
+        <div class="trip-actions">
+          <button id="depart-now" class="chip metal">Depart now</button>
+          <button id="print-trip" class="chip metal">Print trip card</button>
+        </div>
+
+        <details class="section" id="seat-section" open>
+          <summary>Window seat</summary>
+          <div id="seat-body"></div>
+          <p class="note">Modelled from the sun’s position along a great-circle path. Actual routing, aircraft, seat layout and cloud change what you see.</p>
+        </details>
+
+        <details class="section">
+          <summary>Body clock</summary>
+          <div class="jetlag">
+            <div class="jl-row"><span class="jl-label" id="jl-body-label">Body</span><div class="jl-bar" id="jl-body"><i class="jl-now"></i></div><b id="jl-body-time"></b></div>
+            <div class="jl-row"><span class="jl-label" id="jl-dest-label">Destination</span><div class="jl-bar" id="jl-dest"><i class="jl-now"></i></div><b id="jl-dest-time"></b></div>
+            <p class="jl-status" id="jl-status" aria-live="polite"></p>
+            <p class="note">Usual sleep <select id="jl-bed" aria-label="Usual bedtime"></select> to <select id="jl-wake" aria-label="Usual wake time"></select> · Shows clock differences only, not how tired you will feel.</p>
+          </div>
+        </details>
+
+        <details class="section">
+          <summary>About this data</summary>
+          <p class="note">Great-circle flights at constant speed. Nonstop links come from a November 2026 public route snapshot; operating days, schedules and connection times are not checked. Durations are estimates (850 km/h plus 30 minutes; 2 hours per connection). Departure uses the time on the clock.</p>
+        </details>
       </div>
-    </section>
-    <footer class="credits interface"><span>NASA EARTH OBSERVATORY · BLUE MARBLE 2004 / BLACK MARBLE 2016</span><span>Solar-driven simulation <span class="credit-dot">·</span> Terry Boxuan Xu</span></footer>
-    <button id="show-interface" class="glass text-button" hidden>Show controls · H</button>
-    <section id="date-panel" class="glass popup interface" hidden aria-label="Select date"><h2>Choose a day</h2><div class="date-presets"><button data-preset="today">Today</button><button data-preset="summer">Summer solstice</button><button data-preset="winter">Winter solstice</button></div><fieldset class="calendar"><legend>Custom date</legend><label>Year<select id="year"></select></label><label>Month<select id="month"></select></label><label>Date<select id="date"></select></label></fieldset><button id="apply-date">Apply date</button><p>Starts at noon in your time zone. Playback continues into the next day.</p></section>
-    <dialog id="about" class="glass"><button id="close-about" class="icon-button" aria-label="Close about panel">×</button><p class="eyebrow">HOW TO READ THE LIGHT</p><h2>Real imagery.<br>A moving solar clock.</h2><p>Watch the same instant unfold around the world. Drag to turn the globe. Sunlight is calculated for every location; time zones set the clocks.</p><p>City lights come from NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener">2016 Black Marble composite</a>. Their gradual appearance is a solar-driven visualization, rather than hourly observations of lights switching on and off. Local behavior and cloud cover can differ.</p><p>The daytime surface is NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/" target="_blank" rel="noopener">November 2004 Blue Marble</a>. Choosing a new date changes sunlight, while the satellite surface remains the same.</p><p>Regional clocks follow local time rules, including daylight saving where observed. The timeline uses your own time zone; city clocks show the difference from it. Optional boundary lines use U.S. Department of Transportation time-zone data, not the moving sunlight boundary.</p><p>Region details use a representative point to illustrate sunrise and sunset; those times vary across each region. Atmospheric refraction is included in sunrise and sunset calculations, while shading uses geometric solar altitude.</p><p>Cloud patterns are a static composite. Cloud and ocean reflectivity textures adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Ocean relief uses <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">NASA Blue Marble bathymetry</a>.</p><p>Airport points show the world’s 50 busiest airports by total 2025 passengers, the same list used by Flight. Tap a point for its name, rank and local time.</p><p>Worldwide detail is cut from the same November 2004 Blue Marble and 2016 Black Marble mosaics as the opening globe.</p><p class="about-footer">DAY 17 · #30DayMapChallenge · #teamMUSA<br>Created by Terry Boxuan Xu</p></dialog>
-    <noscript>This interactive map requires JavaScript and WebGL. Enable JavaScript to explore the day and night cycle.</noscript>
-  </main>
-  <script src="./vendor/suncalc.js"></script><script type="module" src="./app.js?v=jet2"></script>
+    </div>
+  </aside>
+
+  <section id="airport-card" class="card glass interface" hidden aria-live="polite"></section>
+  <section id="region-detail" class="popover glass interface" hidden></section>
+
+  <footer class="dock glass interface" aria-label="Time and world clocks">
+    <div class="dock-row">
+      <button id="play" class="play metal" aria-label="Pause time">
+        <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4" width="3" height="12" rx="1"/><rect x="11.5" y="4" width="3" height="12" rx="1"/></svg>
+        <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6a.6.6 0 0 0 .9.5l9-5.8a.6.6 0 0 0 0-1L7.4 3.7a.6.6 0 0 0-.9.5Z"/></svg>
+      </button>
+      <div class="now">
+        <div class="now-time"><span id="main-time">12:00</span><span id="main-zone"></span></div>
+        <button id="date-button" class="date-button" aria-label="Choose date"><span id="date-label"></span><span class="chev" aria-hidden="true"></span></button>
+      </div>
+      <div class="timeline"><input id="timeline" type="range" min="0" max="1" step="0.0001" aria-label="Time of day in your time zone"></div>
+      <div class="segmented" role="radiogroup" aria-label="Playback speed">
+        <button data-speed="0.5" role="radio" aria-checked="false">½×</button>
+        <button data-speed="1" role="radio" aria-checked="true" title="1 hour per second">1×</button>
+        <button data-speed="2" role="radio" aria-checked="false">2×</button>
+        <button data-speed="4" role="radio" aria-checked="false">4×</button>
+      </div>
+      <button id="now-button" class="chip metal" title="Jump to the current time">Now</button>
+    </div>
+    <div id="region-clocks" class="clocks" aria-label="World clocks"></div>
+  </footer>
+
+  <section id="date-panel" class="popover glass" hidden aria-label="Choose a date">
+    <h2>Choose a day</h2>
+    <div class="presets"><button class="chip metal" data-preset="today">Today</button><button class="chip metal" data-preset="summer">June solstice</button><button class="chip metal" data-preset="winter">December solstice</button></div>
+    <div class="calendar"><label>Year<select id="year"></select></label><label>Month<select id="month"></select></label><label>Day<select id="date"></select></label></div>
+    <button id="apply-date" class="primary">Apply</button>
+  </section>
+
+  <div class="credits interface">NASA Blue Marble 2004 · Black Marble 2016 · Solar-driven simulation · Terry Boxuan Xu</div>
+  <div id="toast" class="toast glass" role="status" hidden></div>
+  <button id="show-interface" class="chip metal" hidden>Show controls</button>
+  <button id="skip-camera" class="chip metal" hidden>Skip</button>
+
+  <div id="loading" role="status"><span class="loader"></span><span>Preparing the planet</span></div>
+  <section id="error" class="glass" hidden role="alert"></section>
+
+  <dialog id="welcome" class="glass"><p class="eyebrow">Earth &amp; air travel</p><h2>Dusk Till Dawn</h2><p>Watch daylight move around the planet, then follow a flight across it.</p><button id="explore" class="primary">Explore</button></dialog>
+  <dialog id="about" class="glass">
+    <button id="close-about" class="round metal" aria-label="Close">×</button>
+    <p class="eyebrow">How to read the light</p>
+    <h2>Real imagery. A moving solar clock.</h2>
+    <p>Sunlight is calculated for every location at the same instant; time zones set the clocks. Drag to turn the globe.</p>
+    <p>City lights come from NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener">2016 Black Marble composite</a>. Their gradual appearance is a solar-driven visualization, not hourly observations. The daytime surface is NASA’s <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/" target="_blank" rel="noopener">November 2004 Blue Marble</a>; choosing a date changes the sunlight, not the imagery.</p>
+    <p>Airport points show the world’s 50 busiest airports by total 2025 passengers. Flights follow great circles at constant speed between airports with a listed nonstop link (November 2026 snapshot). Fares are not shown unless a verified quote exists.</p>
+    <p>Cloud and ocean textures adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Ocean relief uses NASA Blue Marble bathymetry.</p>
+    <p class="about-footer">Grew out of #30DayMapChallenge 2026 · #teamMUSA<br>Created by Terry Boxuan Xu</p>
+  </dialog>
+  <noscript>This interactive map requires JavaScript and WebGL.</noscript>
+</main>
+
+<!-- Day 30 · Pen & paper: printed only -->
+<article id="print-card" aria-hidden="true"></article>
+
+<script src="./vendor/suncalc.js"></script>
+<script type="module" src="./app.js?v=metal2"></script>
 </body>
 </html>
