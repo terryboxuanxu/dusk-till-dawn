@@ -3,10 +3,12 @@ const REF=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 const dateKey=(d,z=REF)=>zoneDateKey(d,z), zonedTime=(k,h=0,z=REF)=>zoneTime(k,h,z);
 import {earthView} from './earth.js?v=seam1';
 import {airportLayer} from './airports.js?v=big1';
+import {airports as flightAirports, matches, hasNonstop, parseTrip, makeTrip, tripOptions, tripState, localStamp, drawTrip} from './route.js?v=trip1';
+import {dateKey as originDay} from './solar.js';
 const el=id=>document.getElementById(id);
 const canvas=el('map');
 let instant=zonedTime(dateKey(new Date()),12), playing=false, speed=1, zoom=1, lon=-96,lat=38, selection=null;
-let airports=null,showAirports=true;
+let airports=null,showAirports=true,route=null,target=null;
 let render, introStart, intro=true, previous=0,lastDraw=-1000;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const city=(name,zone,lat,lon)=>({name,zone,lat,lon});
@@ -28,6 +30,7 @@ function update(){
  regions.forEach((r,i)=>{const c=clockParts(d,r.zone);el('r'+i).textContent=c.time;const localDay=dateKey(d,r.zone);el('r'+i).dataset.day=localDay>key?'+1':localDay<key?'−1':'';el('r'+i).title=localDay+' · '+c.abbreviation;const diff=offsetHours(d,r.zone)-offsetHours(d,REF);el('o'+i).textContent=diff===0?'Your time':(diff>0?'+':'−')+Math.abs(diff)+' h';});
  const reference=clockParts(d,REF);el('main-time').textContent=reference.time;el('main-zone').textContent=reference.abbreviation;
  el('play').textContent=playing?'Ⅱ':'▶';el('play').setAttribute('aria-label',playing?'Pause simulation':'Play simulation');
+ if(route)updateFlight();
  if(selection){const r=selection, times=SunCalc.getTimes(new Date(zonedTime(dateKey(d,r.zone),12,r.zone)),r.lat,r.lon);
  el('region-detail').textContent=r.name+' · Solar altitude '+altitude(d,r.lat,r.lon).toFixed(1)+'° · Sunrise '+clockParts(times.sunrise,r.zone).time+' · Sunset '+clockParts(times.sunset,r.zone).time;}
 }
@@ -35,7 +38,8 @@ function frame(now){
  if(!intro && playing)instant+=(now-previous)*speed*HOUR/1000;previous=now;
  const progress=intro?Math.max(0,Math.min(1,(now-introStart)/5000)):1;
  render(progress,lon,lat,zoom,sunVector(new Date(instant)),'World');
- if(airports&&render.view)airports.draw(render.view,showAirports);
+ if(airports&&render.view){airports.draw(render.view,showAirports&&!route);if(route)drawTrip(el('airports').getContext('2d'),render.view,route,instant);}
+ if(target&&!intro){let dl=((target.lon-lon+540)%360)-180,dt=target.lat-lat;lon=((lon+dl*.08+540)%360)-180;lat+=dt*.08;if(Math.abs(dl)<.05&&Math.abs(dt)<.05)target=null;}
  if(intro && progress===1)start();
  if(!intro && now-lastDraw>120){update();lastDraw=now;}
 requestAnimationFrame(frame);
@@ -93,6 +97,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
  if(Math.hypot(dx,dy)>5)gesture.drag=true;
  if(!gesture.drag)return;
+ target=null;
  const k=Math.min(canvas.clientWidth/72,canvas.clientHeight/52)*zoom;
  lon=((gesture.lon-dx/k+540)%360)-180;lat=Math.max(-89,Math.min(89,gesture.lat+dy/k));
 };
@@ -107,7 +112,8 @@ canvas.onpointercancel=canvas.onlostpointercapture=()=>{gesture=null;};
 el('zone-toggle').disabled=true;el('zone-toggle').title='Boundary overlay pending';
 function selectAirport(p){
  airports?.select(p);const card=el('airport-detail');card.hidden=!p;if(!p)return;
- card.innerHTML='<button class="close" aria-label="Close airport details">×</button><div class="code"></div><h2></h2><p></p>';
+ card.innerHTML='<button class="close" aria-label="Close airport details">×</button><div class="code"></div><h2></h2><p></p><div class="airport-actions"><button class="text-button" data-end="0">Fly from here</button><button class="text-button" data-end="1">Fly to here</button></div>';
+ card.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>{const f=fields[+b.dataset.end];f.value=p.iata;selectAirport(null);if(fields[0].value&&fields[1].value)submitRoute();else{fields[1-b.dataset.end].focus();}});
  card.querySelector('.code').textContent=p.iata;card.querySelector('h2').textContent=p.name;
  card.querySelector('p').textContent=p.city+' · #'+p.rank+' by passengers, 2025 · Local time '+clockParts(new Date(instant),p.zone).time;
  card.querySelector('.close').onclick=()=>selectAirport(null);
@@ -115,9 +121,74 @@ function selectAirport(p){
 function setAirports(on){showAirports=on;el('airport-toggle').setAttribute('aria-pressed',String(on));if(!on)selectAirport(null);}
 el('airport-toggle').onclick=()=>setAirports(!showAirports);
 addEventListener('keydown',e=>{if((e.key==='a'||e.key==='A')&&!e.target.closest('input,select,dialog')&&!e.metaKey&&!e.ctrlKey)setAirports(!showAirports);if(e.key==='Escape')selectAirport(null);});
+// ---- Flight on the globe -------------------------------------------------
+const fields=[el('from'),el('to')],list=el('suggestions');let choices=[],active=-1,editing=null;
+function closeList(){list.hidden=true;fields.forEach(f=>f.setAttribute('aria-expanded','false'));}
+function suggest(field){
+ editing=field;const origin=fields[0].value.trim().toUpperCase();
+ choices=matches(field.value).slice(0,6);active=-1;list.replaceChildren();
+ choices.forEach(([code,[city,,,,name]],i)=>{const row=document.createElement('div');row.setAttribute('role','option');row.textContent=code+' · '+city+' — '+name;row.onpointerdown=e=>e.preventDefault();row.onclick=()=>pick(i);list.append(row);});
+ list.style.top=(field.offsetTop+field.offsetHeight+16)+'px';list.hidden=!choices.length;field.setAttribute('aria-expanded',String(!list.hidden));
+}
+function pick(i){editing.value=choices[i][0];closeList();if(editing===fields[0]){fields[1].focus();}else submitRoute();}
+for(const f of fields){
+ f.onfocus=()=>{f.select();suggest(f);};f.onblur=()=>setTimeout(closeList,100);f.oninput=()=>{el('picker-error').hidden=true;suggest(f);};
+ f.onkeydown=e=>{
+  if(e.key==='Escape'){closeList();return;}
+  if(!list.hidden&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length;[...list.children].forEach((r,i)=>r.setAttribute('aria-selected',String(i===active)));}
+  if(e.key==='Enter'&&!list.hidden&&choices.length&&(active>=0||choices.length===1||!f.value.trim()||!flightAirports[f.value.trim().toUpperCase()])){e.preventDefault();pick(Math.max(0,active));}
+ };
+}
+function resolve(f){const code=f.value.trim().toUpperCase();if(flightAirports[code])return code;const m=matches(f.value);return m.length===1?m[0][0]:null;}
+function fail(msg){const p=el('picker-error');p.textContent=msg;p.hidden=false;}
+function submitRoute(){
+ const a=resolve(fields[0]),b=resolve(fields[1]);
+ if(!a||!b){fail('Choose both airports from the suggestions.');return;}
+ if(a===b){fail('Choose two different airports.');return;}
+ const rows=tripOptions(a,b,fares,originDay(new Date(instant),flightAirports[a][3]));
+ if(!rows.length){fail('No nonstop or one-stop connection between '+a+' and '+b+' in this directory.');fields[1].focus();return;}
+ fields[0].value=a;fields[1].value=b;startRoute(rows[0].codes);
+}
+el('picker').onsubmit=e=>{e.preventDefault();submitRoute();};
+let fares=[];fetch('../network/fares.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{fares=Array.isArray(d)?d:[];}).catch(()=>{});
+function startRoute(codes,departure=instant){
+ el('picker-error').hidden=true;closeList();selectAirport(null);
+ route=makeTrip(codes,departure);target=route.mid;
+ const a=route.origin,b=route.destination;
+ const url=new URL(location.href);url.searchParams.set('flight',codes.join('-'));history.replaceState(null,'',url);
+ el('flight-info').hidden=false;
+ el('dep-code').textContent=a+' · DEPART';el('arr-code').textContent=b+' · ARRIVE';
+ renderOptions();
+ el('flight-dist').textContent=(codes.length>2?'via '+codes[1]+' · ':'')+Math.round(route.km).toLocaleString('en-US')+' km · '+Math.floor(route.minutes/60)+'h '+String(route.minutes%60).padStart(2,'0')+'m';
+ updateFlight();
+}
+function updateFlight(){
+ const s=tripState(route,instant),t=Math.max(0,Math.min(1,(instant-route.departure)/(route.arrival-route.departure)));
+ el('dep-time').textContent=localStamp(route.departure,route.o[3]);el('arr-time').textContent=localStamp(route.arrival,route.d[3]);
+ const m=Math.round(t*route.minutes);el('flight-elapsed').textContent=t<=0?'Boarding':t>=1?'Landed':s.waiting?'Connecting at '+route.codes[s.leg]:Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m in';
+ if(document.activeElement!==el('flight-progress'))el('flight-progress').value=t;
+}
+el('flight-progress').oninput=e=>{playing=false;instant=route.departure+(+e.target.value)*(route.arrival-route.departure);update();};
+el('depart-now').onclick=()=>{if(route)startRoute(route.codes,instant);};
+function renderOptions(){
+ const box=el('trip-options');box.replaceChildren();
+ const rows=tripOptions(route.origin,route.destination,fares,originDay(new Date(route.departure),route.o[3]));
+ for(const row of rows){
+  const b=document.createElement('button');b.type='button';b.className='trip-option';
+  b.setAttribute('aria-pressed',String(row.codes.join()===route.codes.join()));
+  const h=Math.floor(row.minutes/60),mm=String(row.minutes%60).padStart(2,'0');
+  b.innerHTML='<span></span><span></span>';
+  b.firstChild.textContent=row.codes.length===2?'Nonstop':'via '+row.codes[1];
+  b.lastChild.textContent=h+'h '+mm+'m'+(row.quote?' · USD '+row.quote.price:' est.');
+  b.onclick=()=>startRoute(row.codes,route.departure);box.append(b);
+ }
+ el('options-note').textContent=rows.some(r=>r.quote)?'One-way fare snapshots in USD; confirm before booking.':'No verified fares for this date. Times are estimates; one-stop options include a 2-hour connection.';
+}
+el('clear-route').onclick=()=>{route=null;target=null;el('flight-info').hidden=true;fields.forEach(f=>f.value='');const url=new URL(location.href);url.searchParams.delete('flight');history.replaceState(null,'',url);};
 el('retry').onclick=()=>location.reload();
 try{
  render=await earthView(canvas);
+ {const f=parseTrip(new URLSearchParams(location.search).get('flight'));if(f){fields[0].value=f[0];fields[1].value=f.at(-1);startRoute(f);}}
  airportLayer(el('airports')).then(l=>{airports=l;}).catch(()=>{el('airport-toggle').disabled=true;el('airport-toggle').title='Airport data unavailable';});el('loading').hidden=true;document.body.classList.add('intro-running');function enter(){el('welcome').close();introStart=performance.now();el('skip-camera').hidden=reduced;if(reduced)start();requestAnimationFrame(frame);}
  render(0,lon,lat,zoom,sunVector(new Date(instant)),'World');
  el('skip-camera').onclick=start;el('explore').onclick=enter;
