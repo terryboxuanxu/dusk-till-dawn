@@ -3,7 +3,7 @@
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './route.js?v=metal1';
-import {AIRLINES, PHOTOS, CITY, operatorsFor, typeFor} from './airlines.js?v=3';
+import {AIRLINES, PHOTOS, CITY, operatorsFor, typeFor} from './airlines.js?v=4';
 import {cabin3d} from './cabin3d.js?v=3';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
