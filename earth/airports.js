@@ -1,13 +1,11 @@
-// Day 1 · Points — every airport with scheduled passenger service, drawn on the same globe.
+// Day 1 · Points — the world's 50 busiest airports by 2025 passengers, on the same globe.
+import {rankedAirports} from '../flight/airport-catalog.js';
 // Points only: this layer never adds connections to the flight network.
 const RAD = Math.PI / 180;
 
 export async function airportLayer(canvas) {
-  const res = await fetch('../data/airports.json');
-  if (!res.ok) throw new Error('Airport data could not load');
-  const {airports} = await res.json();
-  const pts = airports.map(([iata, name, city, lon, lat, size]) => ({
-    iata, name, city, size,
+  const pts = Object.entries(rankedAirports).map(([iata, [city, lon, lat, zone, name]], i) => ({
+    iata, name, city, zone, rank: i + 1, size: 3,
     sl: Math.sin(lat * RAD), cl: Math.cos(lat * RAD), lon: lon * RAD,
     x: 0, y: 0, on: false
   }));
@@ -26,7 +24,7 @@ export async function airportLayer(canvas) {
     const ox = v.w / 2, oy = v.h * (0.5 - 0.012 * v.progress);
     // Show more of the smaller airports as the globe grows on screen.
     const scale = v.radius / Math.min(v.w, v.h);
-    const minSize = scale > 4 ? 1 : scale > 2.2 ? 2 : 3;
+    const minSize = 1;
     const fade = Math.min(1, v.progress * 1.4);
     ctx.globalCompositeOperation = 'lighter';
     for (const p of pts) {
@@ -40,7 +38,7 @@ export async function airportLayer(canvas) {
       if (p.x < -10 || p.y < -10 || p.x > v.w + 10 || p.y > v.h + 10) continue;
       p.on = true;
       const limb = Math.min(1, depth * 4) * (0.35 + 0.65 * fade);
-      const r = (p.size === 3 ? 1.5 : p.size === 2 ? 1.1 : 0.8) * Math.min(1.4, 0.8 + scale * 0.12);
+      const r = 2.2 * Math.min(1.4, 0.9 + scale * 0.1);
       ctx.fillStyle = `rgba(110,200,255,${0.12 * limb})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.8, 0, 7); ctx.fill();
       ctx.fillStyle = `rgba(200,235,255,${0.8 * limb})`;

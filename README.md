@@ -22,7 +22,7 @@ The project grew out of the 2026 #30DayMapChallenge. Each feature notes the chal
 
 | Day | Theme | Where it lives |
 |---|---|---|
-| 01 | Points | Airports layer on Earth (`earth/airports.js`, `data/airports.json`) |
+| 01 | Points | Airports layer on Earth: the 50 busiest airports (`earth/airports.js`, reading `flight/airport-catalog.js`) |
 | 17 | Light & dark | Earth: one rotating globe with world clocks |
 | 22 | Projections | Flight |
 | 24 | Network | Network |
@@ -31,7 +31,7 @@ Early static maps (Days 1–7) remain in the original challenge repository.
 
 ## Data
 
-- Airports: [OurAirports](https://ourairports.com/data/), public domain. Airports with scheduled service and an IATA code. Points only; they do not imply routes.
+- Airports: the 50 busiest airports by total 2025 passengers (`flight/airport-catalog.js`).
 - Imagery: NASA Blue Marble (2004) and Black Marble (2016). See `earth/README.md`.
 - Direct routes: a November 2026 public route snapshot (`flight/nonstop.js`).
 
