@@ -1,4 +1,6 @@
-import {regions as americanZones, HOUR, sunVector, altitude, dateKey, addDays, zonedTime, clockParts} from './solar.js';
+import {HOUR, sunVector, altitude, dateKey as zoneDateKey, addDays, zonedTime as zoneTime, clockParts} from './solar.js';
+const REF=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+const dateKey=(d,z=REF)=>zoneDateKey(d,z), zonedTime=(k,h=0,z=REF)=>zoneTime(k,h,z);
 import {earthView} from './earth.js?v=points1';
 import {airportLayer} from './airports.js?v=points3';
 const el=id=>document.getElementById(id);
@@ -7,28 +9,15 @@ let instant=zonedTime(dateKey(new Date()),12), playing=false, speed=1, zoom=1, l
 let airports=null,showAirports=true;
 let render, introStart, intro=true, previous=0,lastDraw=-1000;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const zone=(name,zone,lat,lon)=>({name,zone,lat,lon});
-const views=[
- {name:'North America',lon:-96,lat:38,zoom:1,clocks:americanZones},
- {name:'Europe',lon:19,lat:46,zoom:.98,clocks:[
-  zone('Western European','Europe/Lisbon',38.72,-9.14),zone('Central European','Europe/Berlin',52.52,13.40),
-  zone('Eastern European','Europe/Helsinki',60.17,24.94),zone('Moscow Time','Europe/Moscow',55.75,37.62),
-  zone('Türkiye Time','Europe/Istanbul',41.01,28.98)]},
- {name:'East Asia',lon:127,lat:38,zoom:.86,clocks:[
-  zone('China Standard Time','Asia/Shanghai',39.90,116.41),zone('Japan Standard Time','Asia/Tokyo',35.68,139.69),
-  zone('Korea Standard Time','Asia/Seoul',37.57,126.98)]}
-];
-let viewIndex=0,regions=views[0].clocks;
-function reset(){const view=views[viewIndex];zoom=view.zoom;lon=view.lon;lat=view.lat;}
-function switchView(direction){
- if(intro)return;
- viewIndex=(viewIndex+direction+views.length)%views.length;
- const view=views[viewIndex];regions=view.clocks;reset();selection=null;
- el('region-detail').hidden=true;el('view-name').textContent=view.name;
- el('previous-view').setAttribute('aria-label','View '+views[(viewIndex+2)%3].name);
- el('next-view').setAttribute('aria-label','View '+views[(viewIndex+1)%3].name);
- buildClocks();update();
-}
+const city=(name,zone,lat,lon)=>({name,zone,lat,lon});
+const regions=[city('Los Angeles','America/Los_Angeles',34.05,-118.24),city('New York','America/New_York',40.71,-74.01),
+ city('London','Europe/London',51.51,-0.13),city('Dubai','Asia/Dubai',25.20,55.27),city('Beijing','Asia/Shanghai',39.90,116.41),
+ city('Tokyo','Asia/Tokyo',35.68,139.69),city('Sydney','Australia/Sydney',-33.87,151.21)];
+const offsetHours=(d,zone)=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(d).map(v=>[v.type,v.value]));return (Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(d/60000)*60000)/HOUR;};
+const homeLon=Math.max(-180,Math.min(180,-new Date().getTimezoneOffset()/4));
+function globeZoom(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;return .36*Math.min(w,h)/Math.min(w*1.04,h*1.64);}
+function reset(){zoom=globeZoom();lon=homeLon;lat=20;}
+reset();
 function start(){el('skip-camera').hidden=true;intro=false;document.body.classList.remove('intro-running');playing=!reduced;previous=performance.now();}
 let cachedDay,midnight,nextMidnight;
 function update(){
@@ -36,8 +25,8 @@ function update(){
  if(key!==cachedDay){cachedDay=key;midnight=zonedTime(key);nextMidnight=zonedTime(addDays(key,1));}
  const a=midnight,b=nextMidnight;
  el('timeline').value=(instant-a)/(b-a);el('date-label').textContent=key;
- regions.forEach((r,i)=>{const c=clockParts(d,r.zone);el('r'+i).textContent=c.time;const localDay=dateKey(d,r.zone);el('r'+i).dataset.day=localDay>key?'+1':localDay<key?'−1':'';el('r'+i).title=localDay+' · '+c.abbreviation;});
- const reference=clockParts(d,americanZones[0].zone);el('main-time').textContent=reference.time;el('main-zone').textContent=reference.abbreviation;
+ regions.forEach((r,i)=>{const c=clockParts(d,r.zone);el('r'+i).textContent=c.time;const localDay=dateKey(d,r.zone);el('r'+i).dataset.day=localDay>key?'+1':localDay<key?'−1':'';el('r'+i).title=localDay+' · '+c.abbreviation;const diff=offsetHours(d,r.zone)-offsetHours(d,REF);el('o'+i).textContent=diff===0?'Your time':(diff>0?'+':'−')+Math.abs(diff)+' h';});
+ const reference=clockParts(d,REF);el('main-time').textContent=reference.time;el('main-zone').textContent=reference.abbreviation;
  el('play').textContent=playing?'Ⅱ':'▶';el('play').setAttribute('aria-label',playing?'Pause simulation':'Play simulation');
  if(selection){const r=selection, times=SunCalc.getTimes(new Date(zonedTime(dateKey(d,r.zone),12,r.zone)),r.lat,r.lon);
  el('region-detail').textContent=r.name+' · Solar altitude '+altitude(d,r.lat,r.lon).toFixed(1)+'° · Sunrise '+clockParts(times.sunrise,r.zone).time+' · Sunset '+clockParts(times.sunset,r.zone).time;}
@@ -45,16 +34,15 @@ function update(){
 function frame(now){
  if(!intro && playing)instant+=(now-previous)*speed*HOUR/500;previous=now;
  const progress=intro?Math.max(0,Math.min(1,(now-introStart)/5000)):1;
- render(progress,lon,lat,zoom,sunVector(new Date(instant)),views[viewIndex].name);
+ render(progress,lon,lat,zoom,sunVector(new Date(instant)),'World');
  if(airports&&render.view)airports.draw(render.view,showAirports);
  if(intro && progress===1)start();
  if(!intro && now-lastDraw>120){update();lastDraw=now;}
 requestAnimationFrame(frame);
 }
-function buildClocks(){const wrap=el('region-clocks');wrap.replaceChildren();wrap.style.gridTemplateColumns='repeat('+regions.length+', minmax(0,1fr))';regions.forEach((r,i)=>{const b=document.createElement('button');b.className='region-clock';b.innerHTML='<span class="region-name">'+r.name+'</span><strong style="display:block" id="r'+i+'"></strong>';b.onclick=()=>{selection=selection===r?null:r;el('region-detail').hidden=!selection;};el('region-clocks').append(b);});
+function buildClocks(){const wrap=el('region-clocks');wrap.replaceChildren();wrap.style.gridTemplateColumns='repeat('+regions.length+', minmax(0,1fr))';regions.forEach((r,i)=>{const b=document.createElement('button');b.className='region-clock';b.innerHTML='<span class="region-name">'+r.name+'</span><strong style="display:block" id="r'+i+'"></strong><span class="region-diff" id="o'+i+'"></span>';b.onclick=()=>{selection=selection===r?null:r;el('region-detail').hidden=!selection;};el('region-clocks').append(b);});
 }
 buildClocks();
-el('previous-view').onclick=()=>switchView(-1);el('next-view').onclick=()=>switchView(1);
 el('play').onclick=()=>playing=!playing;el('restart').onclick=()=>instant=zonedTime(dateKey(new Date(instant)),12);
 el('speed').onchange=e=>speed=+e.target.value;
 el('timeline').oninput=e=>{playing=false;const key=dateKey(new Date(instant)),a=zonedTime(key);instant=a+Math.min(.999999,+e.target.value)*(zonedTime(addDays(key,1))-a);};
@@ -80,7 +68,7 @@ el('info-button').onclick=()=>el('about').showModal();el('close-about').onclick=
 function toggleUI(){const hidden=document.body.classList.toggle('ui-hidden');el('show-interface').hidden=!hidden;}
 el('hide-button').onclick=el('show-interface').onclick=toggleUI;
 
-function scale(n){zoom=Math.max(.8,Math.min(6,zoom*n));}
+function scale(n){zoom=Math.max(globeZoom()*.8,Math.min(6,zoom*n));}
 canvas.ondblclick=reset;
 canvas.onkeydown=e=>{
  if(intro)return;
@@ -131,7 +119,7 @@ el('retry').onclick=()=>location.reload();
 try{
  render=await earthView(canvas);
  airportLayer(el('airports')).then(l=>{airports=l;}).catch(()=>{el('airport-toggle').disabled=true;el('airport-toggle').title='Airport data unavailable';});el('loading').hidden=true;document.body.classList.add('intro-running');function enter(){el('welcome').close();introStart=performance.now();el('skip-camera').hidden=reduced;if(reduced)start();requestAnimationFrame(frame);}
- render(0,lon,lat,zoom,sunVector(new Date(instant)),views[0].name);
+ render(0,lon,lat,zoom,sunVector(new Date(instant)),'World');
  el('skip-camera').onclick=start;el('explore').onclick=enter;
  el('welcome').oncancel=e=>{e.preventDefault();enter();};
  if(location.hash==='#earth'){enter();start();}else el('welcome').showModal();

@@ -87,3 +87,4 @@
 .layer-toggle{gap:8px;font-size:12px}.layer-toggle[aria-pressed=true] .toggle-dot{border-color:#9fd8ff}.layer-toggle[aria-pressed=true] .toggle-dot:after{left:10px;background:#bfe6ff}
 .airport-detail{position:absolute;right:32px;top:110px;width:300px;border-radius:16px;padding:18px 20px;z-index:4}.airport-detail .code{font-family:"Barlow Condensed",Arial,sans-serif;font-size:34px;line-height:1;color:#d8efff}.airport-detail h2{font-size:14px;font-weight:500;margin:6px 0 4px}.airport-detail p{margin:0;font-size:11px;color:var(--muted);line-height:1.5}.airport-detail .close{position:absolute;right:12px;top:8px;color:var(--muted);font-size:18px}
 @media(max-width:600px){.airport-detail{left:12px;right:12px;top:86px;width:auto}.layer-toggle{padding:8px 11px}}
+.region-diff{display:block;font-size:9px;color:#8e99a3;margin-top:4px;font-variant-numeric:tabular-nums}

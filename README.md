@@ -23,7 +23,7 @@ The project grew out of the 2026 #30DayMapChallenge. Each feature notes the chal
 | Day | Theme | Where it lives |
 |---|---|---|
 | 01 | Points | Airports layer on Earth (`earth/airports.js`, `data/airports.json`) |
-| 17 | Light & dark | Earth |
+| 17 | Light & dark | Earth: one rotating globe with world clocks |
 | 22 | Projections | Flight |
 | 24 | Network | Network |
 
