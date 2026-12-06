@@ -28,6 +28,7 @@ The project grew out of the 2026 #30DayMapChallenge. Each feature notes the chal
 | 17 | Light & dark | Earth: one rotating globe with world clocks |
 | 02 | Lines | Great-circle flight paths on the globe |
 | 24 | Network | One-stop options inside the trip panel |
+| 28 | Senses: Feeling | Body clock vs destination clock in the trip panel, with your usual sleep hours |
 
 Early static maps (Days 1–7) remain in the original challenge repository.
 

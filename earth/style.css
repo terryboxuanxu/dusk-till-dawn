@@ -105,3 +105,10 @@
 .airport-actions{display:flex;gap:16px;margin-top:12px}.airport-actions button{color:var(--gold)}
 .site-header .brand{min-width:0;flex:0 1 auto}.top-actions{flex-shrink:0}
 .trip-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.trip-option{display:flex;flex-direction:column;align-items:flex-start;padding:6px 9px;border:1px solid var(--line);border-radius:9px;font-size:10px;color:#c3cbd1}.trip-option span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}.trip-option[aria-pressed=true]{border-color:#e8c79499;color:var(--gold)}
+.jetlag{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.jl-row{display:grid;grid-template-columns:96px 1fr 40px;align-items:center;gap:8px;margin:5px 0}
+.jl-label{font-size:9px;color:var(--muted);letter-spacing:.04em}.jl-row b{font-size:12px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.jl-bar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#26364a,#cdb88f 50%,#26364a);overflow:hidden}
+.jl-sleep{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,#0a1220e6 0 3px,#16233ae6 3px 6px)}
+.jl-now{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px;box-shadow:0 0 6px #fff}
+.jl-status{font-size:11px;color:#d5dde3;margin:8px 0 4px;line-height:1.45}.jl-settings{font-size:10px;color:var(--muted);margin:0}.jl-settings select{font-size:10px}

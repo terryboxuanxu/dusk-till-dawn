@@ -166,10 +166,34 @@ function updateFlight(){
  const s=tripState(route,instant),t=Math.max(0,Math.min(1,(instant-route.departure)/(route.arrival-route.departure)));
  el('dep-time').textContent=localStamp(route.departure,route.o[3]);el('arr-time').textContent=localStamp(route.arrival,route.d[3]);
  const m=Math.round(t*route.minutes);el('flight-elapsed').textContent=t<=0?'Boarding':t>=1?'Landed':s.waiting?'Connecting at '+route.codes[s.leg]:Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m in';
+ updateJetlag();
  if(document.activeElement!==el('flight-progress'))el('flight-progress').value=t;
 }
 el('flight-progress').oninput=e=>{playing=false;instant=route.departure+(+e.target.value)*(route.arrival-route.departure);update();};
 el('depart-now').onclick=()=>{if(route)startRoute(route.codes,instant);};
+// ---- Day 28 · Feeling: body clock vs destination clock ----------------------
+const sleepPref=JSON.parse(localStorage.getItem('dtd-sleep')||'[23,7]');
+el('jl-bed').value=sleepPref[0];el('jl-wake').value=sleepPref[1];
+function paintSleep(bar){
+ bar.querySelectorAll('.jl-sleep').forEach(n=>n.remove());
+ const [bed,wake]=sleepPref,spans=bed<wake?[[bed,wake]]:[[bed,24],[0,wake]];
+ for(const [a,b] of spans){const s=document.createElement('span');s.className='jl-sleep';s.style.left=a/24*100+'%';s.style.width=(b-a)/24*100+'%';bar.prepend(s);}
+}
+function onSleepChange(){sleepPref[0]=+el('jl-bed').value;sleepPref[1]=+el('jl-wake').value;localStorage.setItem('dtd-sleep',JSON.stringify(sleepPref));paintSleep(el('jl-body'));paintSleep(el('jl-dest'));if(route)updateJetlag();}
+el('jl-bed').onchange=el('jl-wake').onchange=onSleepChange;paintSleep(el('jl-body'));paintSleep(el('jl-dest'));
+const hourOf=(d,zone)=>{const [h,m]=clockParts(d,zone).time.split(':').map(Number);return h+m/60;};
+const asleep=h=>{const [bed,wake]=sleepPref;return bed<wake?h>=bed&&h<wake:h>=bed||h<wake;};
+function updateJetlag(){
+ const d=new Date(instant),bh=hourOf(d,route.o[3]),dh=hourOf(d,route.d[3]);
+ el('jl-body-label').textContent='Body · '+route.origin+' time';el('jl-dest-label').textContent=route.destination+' local';
+ el('jl-body').querySelector('.jl-now').style.left=bh/24*100+'%';el('jl-dest').querySelector('.jl-now').style.left=dh/24*100+'%';
+ el('jl-body-time').textContent=clockParts(d,route.o[3]).time;el('jl-dest-time').textContent=clockParts(d,route.d[3]).time;
+ const shift=offsetHours(d,route.d[3])-offsetHours(d,route.o[3]);
+ const a=asleep(bh),b=asleep(dh);
+ el('jl-status').textContent=shift===0?'Same clock at both ends — no time shift.':
+  (route.destination+' is '+Math.abs(shift)+' h '+(shift>0?'ahead of':'behind')+' your body. ')+
+  (a&&!b?'Your body expects sleep while '+route.destination+' is awake.':!a&&b?route.destination+' is asleep while your body feels awake.':a&&b?'Both clocks say night.':'Both clocks are in waking hours.');
+}
 function renderOptions(){
  const box=el('trip-options');box.replaceChildren();
  const rows=tripOptions(route.origin,route.destination,fares,originDay(new Date(route.departure),route.o[3]));
