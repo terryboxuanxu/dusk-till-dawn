@@ -1,6 +1,6 @@
 import {regions as americanZones, HOUR, sunVector, altitude, dateKey, addDays, zonedTime, clockParts} from './solar.js';
 import {earthView} from './earth.js?v=points1';
-import {airportLayer} from './airports.js?v=points2';
+import {airportLayer} from './airports.js?v=points3';
 const el=id=>document.getElementById(id);
 const canvas=el('map');
 let instant=zonedTime(dateKey(new Date()),12), playing=false, speed=1, zoom=1, lon=-96,lat=38, selection=null;
@@ -121,7 +121,7 @@ function selectAirport(p){
  airports?.select(p);const card=el('airport-detail');card.hidden=!p;if(!p)return;
  card.innerHTML='<button class="close" aria-label="Close airport details">×</button><div class="code"></div><h2></h2><p></p>';
  card.querySelector('.code').textContent=p.iata;card.querySelector('h2').textContent=p.name;
- card.querySelector('p').textContent=[p.city,p.country].filter(Boolean).join(' · ')+' · '+['','Regional','Medium','Major'][p.size]+' airport';
+ card.querySelector('p').textContent=(p.city?p.city+' · ':'')+['','Regional','Medium','Major'][p.size]+' airport';
  card.querySelector('.close').onclick=()=>selectAirport(null);
 }
 function setAirports(on){showAirports=on;el('airport-toggle').setAttribute('aria-pressed',String(on));if(!on)selectAirport(null);}

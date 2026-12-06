@@ -6,8 +6,8 @@ export async function airportLayer(canvas) {
   const res = await fetch('../data/airports.json');
   if (!res.ok) throw new Error('Airport data could not load');
   const {airports} = await res.json();
-  const pts = airports.map(([iata, name, city, country, lon, lat, size]) => ({
-    iata, name, city, country, size,
+  const pts = airports.map(([iata, name, city, lon, lat, size]) => ({
+    iata, name, city, size,
     sl: Math.sin(lat * RAD), cl: Math.cos(lat * RAD), lon: lon * RAD,
     x: 0, y: 0, on: false
   }));
