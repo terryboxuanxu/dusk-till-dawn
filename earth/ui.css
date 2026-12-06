@@ -320,7 +320,7 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-title{margin:0;font:600 30px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .sp-sub{margin:4px 0 0;color:var(--muted);font-size:12px}
 .sp-back{flex:0 0 auto}
-.sp-grid{display:grid;grid-template-columns:minmax(280px,340px) minmax(300px,1fr) minmax(320px,420px);gap:14px;flex:1;min-height:0}
+.sp-grid{display:grid;grid-template-columns:minmax(300px,420px) minmax(320px,1fr);gap:14px;flex:none}
 .sp-card{border-radius:var(--radius-l);padding:16px;min-height:0;display:flex;flex-direction:column;gap:12px}
 .sp-livery svg{width:100%;height:auto;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
 .sp-types{display:flex;flex-wrap:wrap;gap:6px}
@@ -373,24 +373,6 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-scrub input{flex:1}
 .sp-clock{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
 .sp-play.play .i-play{display:block}.sp-play.play .i-pause{display:none}.seat-page.playing .sp-play.play .i-pause{display:block}.seat-page.playing .sp-play.play .i-play{display:none}
-@media (max-width:1100px){
-  .sp-grid{grid-template-columns:1fr 1fr;flex:none}
-  .sp-window{grid-column:1 / -1;order:-1;display:grid;grid-template-columns:auto 1fr;column-gap:20px;row-gap:10px;align-content:start}
-  .sp-window .sp-port{grid-row:1 / span 4;width:210px;align-self:start}
-  .sp-window > :not(.sp-port){grid-column:2;min-width:0}
-  .sp-map{max-height:62vh}
-}
-@media (max-width:640px){
-  .seat-page{padding:14px 12px calc(14px + var(--safe-b))}
-  .sp-title{font-size:24px}
-  .sp-grid{display:flex;flex-direction:column}
-  .sp-window{display:flex;flex-direction:column}
-  .sp-window .sp-port{width:min(72vw,260px);align-self:center}
-  .sp-map{max-height:58vh}
-  .sp-seat,.sp-col{width:28px}.sp-seat{height:28px}
-  .sp-aisle{width:12px}
-  .seat-page .segmented{display:inline-flex}
-}
 /* seat page: airline choice and city views */
 .sp-airline-row{align-items:flex-start;flex-direction:column;gap:6px}
 .sp-airlines{max-width:100%}
@@ -399,3 +381,53 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-seat.win.city{box-shadow:inset 0 -2px 0 rgba(160,205,255,.9)}
 .sp-cityside{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px}
 .sp-cityside .sp-sunside{position:static;margin:0 6px;color:#b9dcff}
+
+/* seat page: stage with the real aircraft, the 3D cabin, and the view from the window */
+.sp-head{flex-wrap:wrap}
+.sp-headtext{flex:1;min-width:0}
+.sp-legs[hidden]{display:none!important}
+.sp-stage{position:relative;flex:none;height:min(60vh,620px);min-height:340px;border-radius:var(--radius-l);overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 10%,#e9edf1,#b9c0c8 70%,#8f98a3);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.25)}
+.seat-page[data-mode=cabin] .sp-stage,.seat-page[data-mode=window] .sp-stage{background:#15181d}
+.sp-tabs{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;background:rgba(20,24,30,.55)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sp-photo{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center}
+.sp-photo img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s var(--ease)}
+.sp-photo img.ready{opacity:1}
+.sp-photo.empty img{display:none}
+.sp-credit{position:absolute;left:14px;bottom:12px;max-width:calc(100% - 240px);font-size:11px;line-height:1.35;color:rgba(255,255,255,.88);text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.sp-credit a{color:inherit;text-decoration:none}.sp-credit a:hover{text-decoration:underline}
+.sp-nophoto{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;color:#3a414b;font-size:14px}
+.sp-enter{position:absolute;right:16px;bottom:14px;z-index:3}
+.sp-cabin3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.sp-cabin3d:active{cursor:grabbing}
+.sp-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:999px;font-size:12px;color:#fff;background:rgba(15,18,24,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none}
+.sp-windowview{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:28px;padding:56px 32px 24px;
+  background:radial-gradient(90% 90% at 30% 50%,rgba(60,66,76,.92),rgba(14,16,20,.96))}
+.sp-windowview[hidden]{display:none}
+.sp-windowview .sp-port{height:min(100%,460px);width:auto;aspect-ratio:3/4}
+.sp-winfo{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:520px}
+.sp-wclose{position:absolute;top:14px;left:16px}
+.sp-seat.off{cursor:default;opacity:.32;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05)}
+.sp-seat.off:hover{background:rgba(255,255,255,.05)}
+.sp-credits{margin:0;max-width:960px}
+.sp-aircraft .options{display:flex;flex-wrap:wrap;gap:6px}
+.sp-map{max-height:52vh}
+@media (max-width:900px){
+  .sp-grid{grid-template-columns:1fr}
+  .sp-windowview{grid-template-columns:1fr;justify-items:center;align-content:start;overflow:auto;padding:56px 16px 16px;gap:14px}
+  .sp-windowview .sp-port{height:auto;width:min(62vw,240px)}
+}
+@media (max-width:640px){
+  .seat-page{padding:14px 12px calc(14px + var(--safe-b))}
+  .sp-title{font-size:24px}
+  .sp-seat,.sp-col{width:28px}.sp-seat{height:28px}
+  .sp-aisle{width:12px}
+  .seat-page .segmented{display:inline-flex}
+  .sp-stage{height:62vh;min-height:300px}
+  .seat-page[data-mode=aircraft] .sp-stage{height:calc(66.7vw + 110px);min-height:0}
+  .seat-page[data-mode=aircraft] .sp-photo{align-items:flex-start}
+  .seat-page[data-mode=aircraft] .sp-photo img{height:calc(100% - 110px);margin-top:50px}
+  .sp-credit{max-width:calc(100% - 24px);bottom:62px}
+  .sp-enter{left:16px;right:16px}
+}
+.sp-stage [hidden]{display:none!important}

@@ -3,7 +3,7 @@ import {earthView} from './earth.js?v=seam2';
 import {airportLayer} from './airports.js?v=metal1';
 import {airports as catalog, matches, parseTrip, makeTrip, tripOptions, tripState, localStamp, drawTrip,
   sunSamples, windowSeat, hubImpact} from './route.js?v=metal1';
-import {seatPage} from './seat.js?v=16';
+import {seatPage} from './seat.js?v=19';
 
 const REF = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const dateKey = (d, z = REF) => zoneDateKey(d, z), zonedTime = (k, h = 0, z = REF) => zoneTime(k, h, z);
@@ -213,7 +213,7 @@ canvas.onkeydown = e => {
 addEventListener('keydown', e => {
   const typing = e.target.closest('input,select,textarea,dialog');
   if (e.key === 'Escape') {
-    if (seats.open_) { closeSeats(); return; }
+    if (seats.open_) { if (!seats.back()) closeSeats(); return; }
     if (!el('airport-card').hidden) selectAirport(null);
     else if (!el('date-panel').hidden) el('date-panel').hidden = true;
     else if (trip && !typing) clearTrip();
