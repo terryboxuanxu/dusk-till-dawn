@@ -1,7 +1,7 @@
-// Airlines that fly each route nonstop, their fleets, and real photos of their aircraft.
-// Route operators come from Wikipedia's airport pages; photos from Wikimedia Commons (credited where shown).
-import {AIRLINES, OPERATORS, PHOTOS} from './airline-data.js?v=3';
-export {AIRLINES, PHOTOS};
+// Airlines that fly each route nonstop and their fleets.
+// Route operators come from Wikipedia's airport pages.
+import {AIRLINES, OPERATORS} from './airline-data.js?v=4';
+export {AIRLINES};
 
 // Approximate city centres, used to say which side of the aircraft faces the city.
 export const CITY = {

@@ -3,7 +3,8 @@
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './route.js?v=metal1';
-import {AIRLINES, PHOTOS, CITY, operatorsFor, typeFor} from './airlines.js?v=4';
+import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
+import {profileSVG} from './profile.js?v=1';
 import {cabin3d} from './cabin3d.js?v=3';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
@@ -371,8 +372,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     <div class="segmented sp-tabs" role="radiogroup" aria-label="View">
       <button type="button" role="radio" data-mode="aircraft">Aircraft</button><button type="button" role="radio" data-mode="cabin">Cabin</button>
     </div>
-    <figure class="sp-photo"><img alt="" decoding="async"><figcaption class="sp-credit"></figcaption></figure>
-    <p class="sp-nophoto" hidden></p>
+    <div class="sp-profile"></div><p class="sp-credit"></p>
     <button type="button" class="primary sp-enter">Look inside the cabin</button>
     <canvas class="sp-cabin3d" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
     <p class="sp-hint" hidden>Drag to look around · choose a window</p>
@@ -400,7 +400,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="sp-map" role="grid" aria-label="Seats. Only window seats can be chosen."></div>
     </section>
   </div>
-  <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Photos: Wikimedia Commons, credited on each picture. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
+  <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
   $('.sp-back').onclick = () => onClose();
   const view = $('.sp-view');
   const leg = () => trip.legs[legIx];
@@ -443,8 +443,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     mode = m;
     root.dataset.mode = m;
     for (const b of root.querySelectorAll('.sp-tabs button')) b.setAttribute('aria-checked', String(b.dataset.mode === (m === 'window' ? 'cabin' : m)));
-    $('.sp-photo').hidden = m !== 'aircraft'; $('.sp-enter').hidden = m !== 'aircraft';
-    $('.sp-nophoto').hidden = m !== 'aircraft' || !!PHOTOS[airline + '.' + type] || !$('.sp-nophoto').textContent;
+    $('.sp-profile').hidden = $('.sp-credit').hidden = $('.sp-enter').hidden = m !== 'aircraft';
     $('.sp-cabin3d').hidden = m === 'aircraft'; $('.sp-hint').hidden = m !== 'cabin';
     $('.sp-windowview').hidden = m !== 'window';
     if (m !== 'window') { playing = false; root.classList.remove('playing'); }
@@ -472,21 +471,16 @@ export function seatPage(root, {fmtDur, onClose}) {
     chosen = {row: d.row, letter: d.side === 'right' ? r : l};
     renderCabin(); setMode('window');
   }
-  function renderPhoto() {
-    const ph = PHOTOS[airline + '.' + type], img = $('.sp-photo img'), cap = $('.sp-credit'), none = $('.sp-nophoto');
-    const name = airline ? AIRLINES[airline].name : '';
-    if (ph) {
-      if (img.dataset.src !== ph.src) { img.classList.remove('ready'); img.onload = () => img.classList.add('ready'); img.src = ph.src; img.dataset.src = ph.src; }
-      img.alt = name + ' ' + AIRCRAFT[type].name;
-      cap.innerHTML = ''; const a = document.createElement('a'); a.href = ph.page; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = name + ' · ' + AIRCRAFT[type].name + ' — photo: ' + (ph.artist || 'Wikimedia Commons') + ' · ' + ph.license;
-      cap.append(a); none.textContent = '';
-    } else {
-      img.removeAttribute('src'); img.dataset.src = ''; img.alt = ''; cap.textContent = '';
-      none.textContent = airline ? 'No free photo of a ' + name + ' ' + AIRCRAFT[type].name + ' yet.' : 'No airline in our list flies this route nonstop with a mainline jet.';
-    }
-    $('.sp-photo').classList.toggle('empty', !ph);
-    if (mode === 'aircraft') none.hidden = !!ph;
+  let drawn = '';
+  function renderProfile() {
+    const key = airline + '.' + type;
+    if (key === drawn) return;
+    drawn = key;
+    const name = airline ? AIRLINES[airline].name : '', box = $('.sp-profile');
+    box.classList.remove('ready'); box.innerHTML = profileSVG(type, airline, name);
+    requestAnimationFrame(() => box.classList.add('ready'));
+    $('.sp-credit').textContent = airline ? name + ' · ' + AIRCRAFT[type].name + ' — drawn to scale; livery simplified'
+      : AIRCRAFT[type].name + ' — no mainline jet operator on this route in our list';
   }
 
   // ---------- cards ----------
@@ -507,7 +501,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
     $('.sp-typical').textContent = (airline ? AIRLINES[airline].name + ' flies ' + leg().origin + '–' + leg().destination + ' nonstop. ' : '')
       + 'Types shown are in its fleet and can fly ' + Math.round(leg().km).toLocaleString('en-US') + ' km; the one on your day may differ. Cabin layouts are typical.';
-    renderPhoto();
+    renderProfile();
   }
   function renderCabin() {
     const t = AIRCRAFT[type], cabs = $('.sp-cabins'); cabs.replaceChildren();
