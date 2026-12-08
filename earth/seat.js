@@ -365,12 +365,17 @@ export function seatPage(root, {fmtDur, onClose}) {
   root.innerHTML = `
   <header class="sp-head">
     <button class="round metal sp-back" aria-label="Back to the trip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="sp-headtext"><p class="eyebrow">Choose your seat</p><h2 class="sp-title"></h2><p class="sp-sub"></p></div>
+    <div class="sp-headtext"><p class="eyebrow">Choose your window</p><h2 class="sp-title"></h2><p class="sp-sub"></p></div>
     <div class="segmented sp-legs" role="radiogroup" aria-label="Flight"></div>
   </header>
+  <div class="sp-tip" aria-live="polite">
+    <span class="sp-tip-icon" aria-hidden="true"></span>
+    <p class="sp-tip-text"><b></b><span></span></p>
+    <button type="button" class="primary sp-look">Look out the window<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
   <section class="sp-stage" aria-label="Aircraft">
     <div class="segmented sp-tabs" role="radiogroup" aria-label="View">
-      <button type="button" role="radio" data-mode="aircraft">Aircraft</button><button type="button" role="radio" data-mode="cabin">Cabin</button>
+      <button type="button" role="radio" data-mode="aircraft"><span class="n">1</span>Aircraft</button><button type="button" role="radio" data-mode="cabin"><span class="n">2</span>Cabin</button><button type="button" role="radio" data-mode="window"><span class="n">3</span>Window</button>
     </div>
     <div class="sp-profile"></div><p class="sp-credit"></p>
     <button type="button" class="primary sp-enter">Look inside the cabin</button>
@@ -442,7 +447,7 @@ export function seatPage(root, {fmtDur, onClose}) {
   function setMode(m) {
     mode = m;
     root.dataset.mode = m;
-    for (const b of root.querySelectorAll('.sp-tabs button')) b.setAttribute('aria-checked', String(b.dataset.mode === (m === 'window' ? 'cabin' : m)));
+    for (const b of root.querySelectorAll('.sp-tabs button')) b.setAttribute('aria-checked', String(b.dataset.mode === m));
     $('.sp-profile').hidden = $('.sp-credit').hidden = $('.sp-enter').hidden = m !== 'aircraft';
     $('.sp-cabin3d').hidden = m === 'aircraft'; $('.sp-hint').hidden = m !== 'cabin';
     $('.sp-windowview').hidden = m !== 'window';
@@ -455,6 +460,8 @@ export function seatPage(root, {fmtDur, onClose}) {
   }
   root.querySelectorAll('.sp-tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   $('.sp-enter').onclick = () => setMode('cabin');
+  $('.sp-look').onclick = () => { showStage(); setMode('window'); };
+  function showStage() { const st = $('.sp-stage'), top = st.offsetTop - $('.sp-head').offsetHeight - 12; if (root.scrollTop > top) root.scrollTo({top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
   $('.sp-wclose').onclick = () => setMode('cabin');
   let built = '';
   function buildCabin() {
@@ -479,8 +486,9 @@ export function seatPage(root, {fmtDur, onClose}) {
     const name = airline ? AIRLINES[airline].name : '', box = $('.sp-profile');
     box.classList.remove('ready'); box.innerHTML = profileSVG(type, airline, name);
     requestAnimationFrame(() => box.classList.add('ready'));
-    $('.sp-credit').textContent = airline ? name + ' · ' + AIRCRAFT[type].name + ' — drawn to scale; livery simplified'
-      : AIRCRAFT[type].name + ' — no mainline jet operator on this route in our list';
+    const cr = $('.sp-credit'), b = document.createElement('b'); cr.replaceChildren(b, document.createTextNode(''));
+    b.textContent = airline ? name : AIRCRAFT[type].name;
+    cr.lastChild.textContent = airline ? AIRCRAFT[type].name + ' · drawn to scale, livery simplified' : 'No mainline jet operator on this route in our list';
   }
 
   // ---------- cards ----------
@@ -540,7 +548,7 @@ export function seatPage(root, {fmtDur, onClose}) {
           b.setAttribute('aria-label', 'Seat ' + b.title);
           b.setAttribute('aria-selected', String(chosen.row === r && chosen.letter === l));
           b.onclick = () => {
-            chosen = {row: r, letter: l}; renderCabin();
+            chosen = {row: r, letter: l}; renderCabin(); showStage();
             if (mode === 'aircraft') setMode('cabin');
             else if (mode === 'cabin') cab3d?.focus(r, ws);
             paint();
@@ -553,7 +561,25 @@ export function seatPage(root, {fmtDur, onClose}) {
       map.append(row);
     }
     const sel = map.querySelector('[aria-selected=true]');
-    if (sel) map.scrollTop = Math.max(0, sel.offsetTop - map.clientHeight / 2);
+    if (sel) { map.style.scrollBehavior = 'auto'; map.scrollTop = Math.max(0, sel.offsetTop - map.clientHeight / 2); map.style.scrollBehavior = ''; }
+    renderTip();
+  }
+  // One clear answer: why this window, in plain words
+  function renderTip() {
+    const c = AIRCRAFT[type].cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= AIRCRAFT[type].wing[0] && chosen.row <= AIRCRAFT[type].wing[1];
+    const why = [];
+    for (const v of cities) if (v.side === ws) why.push((v.kind === 'takeoff' ? 'Takeoff over ' : 'Landing into ') + cityName(v.code));
+    const evs = seat.events.filter(e => (e.leg === undefined || e.leg === legIx) && e.side === ws);
+    for (const e of evs) why.push(e.kind === 'sunrise' ? 'sunrise on this side' : 'sunset on this side');
+    const other = seat.events.filter(e => (e.leg === undefined || e.leg === legIx) && e.side && e.side !== ws);
+    for (const e of other) why.push((e.kind === 'sunrise' ? 'sunrise' : 'sunset') + ' is on the ' + e.side);
+    if (!evs.length && !other.length && seat.daySide) why.push(seat.daySide === ws ? 'the sunny side' : 'the shady side, less glare');
+    if (!evs.length && !seat.daySide && seat.dayShare < .1) why.push('city lights at night');
+    const best = ws === preferredSide();
+    $('.sp-tip-icon').textContent = evs.length ? (evs[0].kind === 'sunrise' ? '☀︎' : '☾') : cities.some(v => v.side === ws) ? '◎' : '✦';
+    $('.sp-tip-text b').textContent = (best ? 'Best seat · ' : 'Your seat · ') + chosen.row + chosen.letter + ', ' + ws + ' window';
+    const w = why.join(' · ');
+    $('.sp-tip-text span').textContent = (w ? w[0].toUpperCase() + w.slice(1) : 'Pick any window on the map') + (wing ? ' · over the wing' : '') + (best ? '' : ' · the ' + preferredSide() + ' side sees more');
   }
 
   // ---------- time ----------
@@ -624,7 +650,8 @@ export function seatPage(root, {fmtDur, onClose}) {
       b.onclick = () => { pickLeg(i); chosen = recommend(); built = ''; renderAll(); setTime(start() + (end() - start()) / 2); if (mode !== 'aircraft') setMode(mode === 'window' ? 'cabin' : mode); };
       box.append(b);
     });
-    $('.sp-title').textContent = leg().origin + ' → ' + leg().destination;
+    const tt = $('.sp-title'), ar = document.createElement('span'); ar.className = 'arr'; ar.textContent = '→';
+    tt.replaceChildren(document.createTextNode(leg().origin), ar, document.createTextNode(leg().destination));
     $('.sp-sub').textContent = fmtDur(leg().minutes) + ' · ' + Math.round(leg().km).toLocaleString('en-US') + ' km' + (trip.legs.length > 1 ? ' · flight ' + (legIx + 1) + ' of ' + trip.legs.length : '');
   }
   function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode !== 'aircraft') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false); } paint(); }
@@ -642,7 +669,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       root.hidden = false; document.body.classList.add('seat-open');
       mode = 'aircraft'; setMode('aircraft');
       renderAll(); setTime(time);
-      $('.sp-back').focus();
+      $('.sp-back').focus({preventScroll: true, focusVisible: false});
     },
     close() { playing = false; cancelAnimationFrame(raf); cab3d?.stop(); root.hidden = true; document.body.classList.remove('seat-open');
       const url = new URL(location.href); url.searchParams.delete('seat'); history.replaceState(null, '', url); },

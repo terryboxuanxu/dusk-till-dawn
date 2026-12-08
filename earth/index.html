@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#05070a">
   <meta name="description" content="Sunlight, city lights and long-haul flights on one interactive Earth.">
   <title>Dusk Till Dawn</title>
-  <link rel="stylesheet" href="./ui.css?v=prof2">
+  <link rel="stylesheet" href="./ui.css?v=glass1">
 </head>
 <body>
 <main id="experience" aria-label="Interactive Earth with day, night and flights">
@@ -60,6 +60,11 @@
           <div><small id="arr-code"></small><b id="arr-time"></b></div>
         </div>
 
+        <div class="seat-cta" id="seat-section">
+          <div class="seat-cta-head"><span>Window seat</span></div>
+          <div id="seat-body"></div>
+          <button type="button" id="open-seat" class="primary seat-open-btn">Pick a window seat</button>
+        </div>
         <div class="options-wrap">
           <div id="trip-options" class="options" role="radiogroup" aria-label="Route options"></div>
           <p id="options-note" class="note"></p>
@@ -76,11 +81,6 @@
           <button id="print-trip" class="chip metal">Print trip card</button>
         </div>
 
-        <div class="seat-cta" id="seat-section">
-          <div class="seat-cta-head"><span>Window seat</span></div>
-          <div id="seat-body"></div>
-          <button type="button" id="open-seat" class="primary seat-open-btn">Choose seat · look outside</button>
-        </div>
 
         <details class="section">
           <summary>Body clock</summary>
@@ -160,6 +160,6 @@
 <article id="print-card" aria-hidden="true"></article>
 
 <script src="./vendor/suncalc.js"></script>
-<script type="module" src="./app.js?v=prof2"></script>
+<script type="module" src="./app.js?v=glass1"></script>
 </body>
 </html>
