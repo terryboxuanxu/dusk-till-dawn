@@ -162,12 +162,17 @@ void main() {
   col += water * uSunE * sunT * pow(max(dot(N, H), 0.0), 60.0) * 0.6 * shade;
   // city lights: Black Marble, plus single street lights close by
   float L = dot(pow(lights, vec3(1.0)), vec3(0.33));
-  vec3 lamp = vec3(1.0, 0.6, 0.27) * pow(L, 2.2) * 0.22;
+  vec3 lamp = vec3(1.0, 0.56, 0.22) * pow(L, 2.6) * 0.07;
   vec2 q = vM * 40075016.7 * cos(lat);
   float mpp = length(fwidth(q));
-  vec2 id = floor(q / 70.0), f = fract(q / 70.0) - 0.5 - (vec2(hash(id), hash(id + 3.7)) - 0.5) * 0.6;
-  float spark = step(hash(id + 9.1), L * 1.6) * smoothstep(0.5, 0.0, length(f) * 70.0 / max(mpp * 1.6, 9.0)) * smoothstep(60.0, 14.0, mpp);
-  lamp += vec3(1.0, 0.74, 0.42) * spark * 1.6 * min(1.0, 14.0 / max(mpp, 1.0));
+  float spark = 0.0;
+  for (int k = 0; k < 2; k++) {   // two offset lattices so the lights never line up
+    vec2 qq = q / (k == 0 ? 64.0 : 47.0) + float(k) * 17.3, id = floor(qq);
+    vec2 f = fract(qq) - 0.5 - (vec2(hash(id), hash(id + 3.7)) - 0.5) * 0.85;
+    spark += step(hash(id + 9.1 + float(k)), L * 0.75) * smoothstep(0.5, 0.0, length(f) * 56.0 / max(mpp * 1.6, 8.0)) * (0.6 + 0.8 * hash(id + 5.5));
+  }
+  spark *= smoothstep(60.0, 14.0, mpp);
+  lamp += vec3(1.0, 0.72, 0.4) * spark * 1.8 * min(1.0, 14.0 / max(mpp, 1.0));
   col += lamp * (1.0 - day) * 0.3;
   col = aerial(col, -V, d, 0.0);
   gl_FragColor = vec4(col, 1.0);
@@ -314,37 +319,57 @@ function buildWing(type, code) {
 }
 
 // ---------- city buildings from OpenStreetMap, for takeoff and landing ----------
-// Tall buildings (30 m or 10 floors and up) within 22 km of the city centre, fetched once per city from the
+// Tall buildings (50 m or 15 floors and up) within 20 km of the city centre, fetched once per city from the
 // public Overpass API and extruded from their real footprints. Data © OpenStreetMap contributors (ODbL).
 const OSM = new Map();
+// public Overpass servers, tried in turn; they are often busy, so a city's result is kept in this browser
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q) {
+  for (const u of MIRRORS) {
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 45000);
+    try { const r = await fetch(u + '?data=' + encodeURIComponent(q), {signal: ac.signal}); const j = JSON.parse(await r.text()); if (Array.isArray(j.elements)) return j.elements; }
+    catch { /* busy or unreachable: try the next one */ } finally { clearTimeout(timer); }
+  }
+  throw new Error('no Overpass server answered');
+}
 function cityData(code, lon, lat, max, changed) {
-  let e = OSM.get(code); if (e) return e;
+  let e = OSM.get(code);
+  if (e && !(e.state === 'failed' && Date.now() > e.retry)) return e;
   e = {state: 'loading', lon, lat}; OSM.set(code, e);
-  const q = `[out:json][timeout:40];way["building"](if: number(t["height"]) >= 30 || number(t["building:levels"]) >= 10)(around:22000,${(lat / RAD).toFixed(4)},${(lon / RAD).toFixed(4)});out geom qt ${max};`;
-  fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))
-    .then(r => r.ok ? r.json() : Promise.reject(new Error('Overpass ' + r.status)))
-    .then(j => { e.geo = buildingsGeo(j.elements || [], lat, lon); e.state = e.geo ? 'ready' : 'empty'; changed?.(); })
-    .catch(err => { e.state = 'failed'; console.warn('Buildings unavailable:', err.message); });
+  const key = 'dtd:bld:v1:' + code;
+  try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) { e.geo = buildingsGeo(c); e.state = e.geo ? 'ready' : 'empty'; return e; } } catch { /* storage off */ }
+  const q = `[out:json][timeout:40];way["building"](if: number(t["height"]) >= 50 || number(t["building:levels"]) >= 15)(around:20000,${(lat / RAD).toFixed(4)},${(lon / RAD).toFixed(4)});out tags geom qt ${max};`;
+  overpass(q).then(els => {
+    // compact: [top m, base m, x0, y0, x1, y1 ...] in metres east and north of the city centre
+    const c0 = Math.cos(lat), list = [];
+    for (const w of els) {
+      const g = w.geometry; if (!g || g.length < 4) continue;
+      const t = w.tags || {}, lv = parseFloat(t['building:levels']), top = Math.round(parseFloat(t.height) || (lv ? lv * 3.3 : 50)), base = Math.round(parseFloat(t.min_height) || 0);
+      if (!(top > base) || top > 900) continue;
+      const b = [top, base]; for (const p of g.slice(0, -1)) b.push(Math.round((p.lon * RAD - lon) * R * c0 * 1000), Math.round((p.lat * RAD - lat) * R * 1000));
+      list.push(b);
+    }
+    try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* full: keep it for this visit only */ }
+    e.geo = buildingsGeo(list); e.state = e.geo ? 'ready' : 'empty'; changed?.();
+  }).catch(err => { e.state = 'failed'; e.retry = Date.now() + 120000; console.warn('Buildings unavailable:', err.message); });
   return e;
 }
-function buildingsGeo(els, lat0, lon0) {
-  const c0 = Math.cos(lat0), pos = [], nor = [], uv = [], seed = [];
+function buildingsGeo(list) {
+  const pos = [], nor = [], uv = [], seed = [];
   let n = 0;
-  for (const w of els) {
-    const g = w.geometry; if (!g || g.length < 4) continue;
-    const t = w.tags || {}, lv = parseFloat(t['building:levels']);
-    const top = (parseFloat(t.height) || (lv ? lv * 3.3 : 30)) / 1000, base = (parseFloat(t.min_height) || 0) / 1000;
-    if (!(top > base) || top > .9) continue;
-    const pts = g.slice(0, -1).map(p => [(p.lon * RAD - lon0) * R * c0, (p.lat * RAD - lat0) * R]); // km east, km north
-    let A = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; A += a[0] * b[1] - b[0] * a[1]; }
-    const s = Math.random(), dir = A > 0 ? 1 : -1;
+  for (const b of list) {
+    const top = b[0] / 1000, base = b[1] / 1000, pts = [];
+    for (let i = 2; i < b.length; i += 2) pts.push([b[i] / 1000, b[i + 1] / 1000]); // km east, km north
+    if (pts.length < 3) continue;
+    let A = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; A += a[0] * c[1] - c[0] * a[1]; }
+    const s = Math.random(), dir = A > 0 ? 1 : -1, H = (top - base) * 1000;
     let run = 0;
     for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      const a = pts[i], c = pts[(i + 1) % pts.length], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy);
       if (L < 1e-6) continue;
       const nx = dir * dy / L, ny = -dir * dx / L, u0 = run * 1000, u1 = (run + L) * 1000;
-      const q = [[a, base, u0, 0], [b, base, u1, 0], [b, top, u1, (top - base) * 1000], [a, base, u0, 0], [b, top, u1, (top - base) * 1000], [a, top, u0, (top - base) * 1000]];
-      for (const [p, y, u, v] of q) { pos.push(p[0], y, -p[1]); nor.push(nx, 0, -ny); uv.push(u, v); seed.push(s); }
+      for (const [p, y, u, v] of [[a, base, u0, 0], [c, base, u1, 0], [c, top, u1, H], [a, base, u0, 0], [c, top, u1, H], [a, top, u0, H]]) { pos.push(p[0], y, -p[1]); nor.push(nx, 0, -ny); uv.push(u, v); seed.push(s); }
       run += L;
     }
     const tri = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
@@ -542,7 +567,15 @@ export function windowView(canvas) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, o.fast ? 1 : 2));
     renderer.setSize(w, hgt, false);
     const h = Math.max(.03, st.alt ?? 11), lat = st.lat, lon = st.lon, H = st.heading * RAD;
-    const look = H + (side === 'right' ? Math.PI / 2 : -Math.PI / 2);
+    let look = H + (side === 'right' ? Math.PI / 2 : -Math.PI / 2);
+    // near a city on takeoff or landing, lean toward it the way a passenger would
+    for (const c of o.cities || []) {
+      if (h > 6) break;
+      const d = Math.acos(Math.min(1, Math.sin(lat) * Math.sin(c.lat) + Math.cos(lat) * Math.cos(c.lat) * Math.cos(c.lon - lon))) * R;
+      const brg = Math.atan2(Math.sin(c.lon - lon) * Math.cos(c.lat), Math.cos(lat) * Math.sin(c.lat) - Math.sin(lat) * Math.cos(c.lat) * Math.cos(c.lon - lon));
+      const rel = wrapPi(brg - look);
+      if (d < 70 && Math.abs(rel) < 75 * RAD) { look += Math.max(-28 * RAD, Math.min(28 * RAD, rel)) * smooth(70, 30, d); break; }
+    }
     // sun and moon in the local frame
     const sun = dirAzAlt(st.sun.az * RAD, st.sun.alt * RAD);
     U.uSun.value.copy(sun); U.uH.value = h; U.uLon0.value = lon;
@@ -591,15 +624,16 @@ export function windowView(canvas) {
     const amb = .02 + .5 * day; fogM.color.setRGB(amb * (.9 + .1 * sunT[0]), amb * (.92 + .08 * sunT[1]), amb);
 
     // the nearest city with a takeoff or landing view, if we are low and close
-    city.visible = false;
+    city.visible = false; delete canvas.dataset.buildings;
     if (h < 6) for (const c of o.cities || []) {
       const d = Math.acos(Math.min(1, Math.sin(lat) * Math.sin(c.lat) + Math.cos(lat) * Math.cos(c.lat) * Math.cos(c.lon - lon))) * R;
       if (d > 70) continue;
-      const e = cityData(c.code, c.lon, c.lat, coarse ? 3500 : 7000, changed);
+      const e = cityData(c.code, c.lon, c.lat, coarse ? 1500 : 3000, changed);
       if (e.state !== 'ready') break;
       if (city.geometry !== e.geo) city.geometry = e.geo;
       cityMatrix(city.matrix, lat, lon, h, c.lat, c.lon); city.matrixWorldNeedsUpdate = true;
       bMat.uniforms.uNightK.value = 1 - smooth(-6, 4, st.sun.alt); city.visible = true;
+      canvas.dataset.buildings = e.geo.userData.count;
       break;
     }
     renderer.clear(); renderer.render(scene, camera);

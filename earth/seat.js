@@ -6,7 +6,7 @@ import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
 import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
-import {windowView, webglOK} from './view3d.js?v=2';
+import {windowView, webglOK} from './view3d.js?v=3';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
