@@ -313,6 +313,94 @@ function buildWing(type, code) {
   return {grp, piv, axis, navTip};
 }
 
+// ---------- city buildings from OpenStreetMap, for takeoff and landing ----------
+// Tall buildings (30 m or 10 floors and up) within 22 km of the city centre, fetched once per city from the
+// public Overpass API and extruded from their real footprints. Data © OpenStreetMap contributors (ODbL).
+const OSM = new Map();
+function cityData(code, lon, lat, max, changed) {
+  let e = OSM.get(code); if (e) return e;
+  e = {state: 'loading', lon, lat}; OSM.set(code, e);
+  const q = `[out:json][timeout:40];way["building"](if: number(t["height"]) >= 30 || number(t["building:levels"]) >= 10)(around:22000,${(lat / RAD).toFixed(4)},${(lon / RAD).toFixed(4)});out geom qt ${max};`;
+  fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('Overpass ' + r.status)))
+    .then(j => { e.geo = buildingsGeo(j.elements || [], lat, lon); e.state = e.geo ? 'ready' : 'empty'; changed?.(); })
+    .catch(err => { e.state = 'failed'; console.warn('Buildings unavailable:', err.message); });
+  return e;
+}
+function buildingsGeo(els, lat0, lon0) {
+  const c0 = Math.cos(lat0), pos = [], nor = [], uv = [], seed = [];
+  let n = 0;
+  for (const w of els) {
+    const g = w.geometry; if (!g || g.length < 4) continue;
+    const t = w.tags || {}, lv = parseFloat(t['building:levels']);
+    const top = (parseFloat(t.height) || (lv ? lv * 3.3 : 30)) / 1000, base = (parseFloat(t.min_height) || 0) / 1000;
+    if (!(top > base) || top > .9) continue;
+    const pts = g.slice(0, -1).map(p => [(p.lon * RAD - lon0) * R * c0, (p.lat * RAD - lat0) * R]); // km east, km north
+    let A = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; A += a[0] * b[1] - b[0] * a[1]; }
+    const s = Math.random(), dir = A > 0 ? 1 : -1;
+    let run = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      if (L < 1e-6) continue;
+      const nx = dir * dy / L, ny = -dir * dx / L, u0 = run * 1000, u1 = (run + L) * 1000;
+      const q = [[a, base, u0, 0], [b, base, u1, 0], [b, top, u1, (top - base) * 1000], [a, base, u0, 0], [b, top, u1, (top - base) * 1000], [a, top, u0, (top - base) * 1000]];
+      for (const [p, y, u, v] of q) { pos.push(p[0], y, -p[1]); nor.push(nx, 0, -ny); uv.push(u, v); seed.push(s); }
+      run += L;
+    }
+    const tri = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+    for (const f of tri) for (const k of f) { pos.push(pts[k][0], top, -pts[k][1]); nor.push(0, 1, 0); uv.push(0, -1); seed.push(s); }
+    n++;
+  }
+  if (!n) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
+  geo.computeBoundingSphere(); geo.userData.count = n;
+  return geo;
+}
+const BUILD_V = /* glsl */`
+attribute vec2 aUV; attribute float aSeed;
+varying vec3 vN; varying vec3 vP; varying vec2 vUV; varying float vSeed; varying float vY;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUV = aUV; vSeed = aSeed; vY = position.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const BUILD_F = /* glsl */`
+precision highp float;
+varying vec3 vN; varying vec3 vP; varying vec2 vUV; varying float vSeed; varying float vY;
+uniform float uNightK;
+${NOISE}
+void main() {
+  vec3 N = normalize(vN), V = -normalize(vP);
+  float ndl = dot(N, uSun), roof = step(vUV.y, -0.5);
+  vec3 base = mix(vec3(0.46, 0.45, 0.43), vec3(0.2, 0.25, 0.31), step(0.55, vSeed)) * (0.75 + 0.5 * fract(vSeed * 7.13));
+  base = mix(base, vec3(0.34, 0.34, 0.35), roof);
+  // windows: 1.8 m bays, 3.3 m floors; fade to their average far away
+  vec2 cell = vec2(vUV.x / 1.8, vUV.y / 3.3), id = floor(cell), f = fract(cell);
+  float blur = smoothstep(0.25, 0.7, max(length(fwidth(cell)), 0.0));
+  float win = mix(step(0.16, f.x) * step(f.x, 0.84) * step(0.22, f.y) * step(f.y, 0.82), 0.45, blur) * (1.0 - roof);
+  vec3 sunT = trans(max(ndl, 0.0), vY) * earthShadow(uSun.y);
+  vec3 E = uSunE * sunT * max(ndl, 0.0) + skyRad(vec3(0.0, 1.0, 0.0)) * (1.6 + N.y);
+  vec3 col = base * (1.0 - 0.45 * win) * E / 3.1415927;
+  col += win * skyRad(reflect(-V, N)) * 0.12;
+  float on = mix(step(hash(id + vSeed * 91.0), 0.5), 0.5, blur);
+  vec3 warm = mix(vec3(1.0, 0.7, 0.38), vec3(0.82, 0.9, 1.0), step(0.82, hash(id + 3.1)));
+  col += win * on * uNightK * warm * 0.55;
+  col = aerial(col, -V, length(vP), max(vY, 0.0));
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const ecef = (lat, lon, r) => V(r * Math.cos(lat) * Math.cos(lon), r * Math.cos(lat) * Math.sin(lon), r * Math.sin(lat));
+const enu = (lat, lon) => ({e: V(-Math.sin(lon), Math.cos(lon), 0), n: V(-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)), u: V(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat))});
+// place a city's local frame (km: east, up, south) in the aircraft's frame (east, up, south of the point below it)
+function cityMatrix(m, lat, lon, h, clat, clon) {
+  const A = enu(lat, lon), C = enu(clat, clon), O = ecef(lat, lon, R + h), d = ecef(clat, clon, R).sub(O);
+  const s = v => V(v.dot(A.e), v.dot(A.u), -v.dot(A.n));
+  m.makeBasis(s(C.e), s(C.u), s(C.n.clone().negate())).setPosition(s(d));
+}
+
 export function windowView(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, powerPreference: 'high-performance'});
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .9;
@@ -397,6 +485,10 @@ export function windowView(canvas) {
     }
     for (const k of ['position', 'aLL', 'aM', 'aKm']) g.attributes[k].needsUpdate = true;
   }
+
+  // city buildings near takeoff and landing
+  const bMat = new THREE.ShaderMaterial({uniforms: {...U, uNightK: {value: 0}}, vertexShader: SKY + BUILD_V, fragmentShader: SKY + BUILD_F, side: THREE.DoubleSide});
+  const city = new THREE.Mesh(new THREE.BufferGeometry(), bMat); city.matrixAutoUpdate = false; city.frustumCulled = false; city.visible = false; scene.add(city);
 
   // in-cloud whiteout
   const fogM = new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0, depthTest: false, depthWrite: false});
@@ -498,6 +590,18 @@ export function windowView(canvas) {
     fogM.opacity = Math.min(.96, inC * 1.15); fog.visible = fogM.opacity > .01;
     const amb = .02 + .5 * day; fogM.color.setRGB(amb * (.9 + .1 * sunT[0]), amb * (.92 + .08 * sunT[1]), amb);
 
+    // the nearest city with a takeoff or landing view, if we are low and close
+    city.visible = false;
+    if (h < 6) for (const c of o.cities || []) {
+      const d = Math.acos(Math.min(1, Math.sin(lat) * Math.sin(c.lat) + Math.cos(lat) * Math.cos(c.lat) * Math.cos(c.lon - lon))) * R;
+      if (d > 70) continue;
+      const e = cityData(c.code, c.lon, c.lat, coarse ? 3500 : 7000, changed);
+      if (e.state !== 'ready') break;
+      if (city.geometry !== e.geo) city.geometry = e.geo;
+      cityMatrix(city.matrix, lat, lon, h, c.lat, c.lon); city.matrixWorldNeedsUpdate = true;
+      bMat.uniforms.uNightK.value = 1 - smooth(-6, 4, st.sun.alt); city.visible = true;
+      break;
+    }
     renderer.clear(); renderer.render(scene, camera);
 
     // the wing for over-wing seats

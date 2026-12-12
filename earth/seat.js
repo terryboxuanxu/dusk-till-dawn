@@ -6,7 +6,7 @@ import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
 import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
-import {windowView, webglOK} from './view3d.js?v=1';
+import {windowView, webglOK} from './view3d.js?v=2';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -465,7 +465,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="sp-map" role="grid" aria-label="Seats. Only window seats can be chosen."></div>
     </section>
   </div>
-  <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
+  <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away; city buildings © OpenStreetMap contributors (ODbL), via the Overpass API. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
   $('.sp-back').onclick = () => onClose();
   const view = $('.sp-view');
   // the WebGL view (falls back to the 2D painting where WebGL 2 is missing)
@@ -737,7 +737,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       port.style.setProperty('--day', smooth(-6, 10, st.sun.alt).toFixed(3)); port.style.setProperty('--wash', md.wash); port.style.setProperty('--cabin', md.hemi.toFixed(2));
       if (win3d === undefined) { try { win3d = webglOK() ? windowView(view3) : null; } catch (e) { console.warn(e); win3d = null; } }
       view.hidden = !!win3d; view3.hidden = !win3d;
-      if (win3d) await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update});
+      if (win3d) await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update, cities: cities.filter(v => CITY[v.code]).map(v => ({code: v.code, lon: CITY[v.code][0] * RAD, lat: CITY[v.code][1] * RAD}))});
       else await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
     }
     else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
