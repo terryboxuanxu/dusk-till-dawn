@@ -5,7 +5,7 @@ import {sunVector, clockParts} from './solar.js';
 import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
-import {cabin3d} from './cabin3d.js?v=3';
+import {cabin3d} from './cabin3d.js?v=4';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -470,7 +470,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (key === built) return;
     built = key;
     const t = AIRCRAFT[type], c = t.cabins[cabin];
-    cab3d.build({body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
+    cab3d.build({type, body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
     cab3d.focus(chosen.row, sideOf(chosen.letter, c.layout), false);
   }
   function openWindow(d) {
@@ -621,7 +621,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     const st = stateAt(trip, time);
     const update = () => { if (!playing && !root.hidden) paint(); };
     if (mode === 'window') await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update});
-    else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight(st.sun.alt, ws); }
+    else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
     const clock = clockParts(new Date(time), leg().o[3]).time + ' ' + leg().origin + ' · ' + clockParts(new Date(time), leg().d[3]).time + ' ' + leg().destination;
     $('.sp-clock').textContent = fmtDur(Math.round((time - start()) / 60000));
     const normal = st.heading + (ws === 'right' ? 90 : -90), rel = ((st.sun.az - normal + 540) % 360) - 180;
