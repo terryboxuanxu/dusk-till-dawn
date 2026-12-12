@@ -6,6 +6,7 @@ import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
 import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
+import {windowView, webglOK} from './view3d.js?v=1';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -467,6 +468,9 @@ export function seatPage(root, {fmtDur, onClose}) {
   <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
   $('.sp-back').onclick = () => onClose();
   const view = $('.sp-view');
+  // the WebGL view (falls back to the 2D painting where WebGL 2 is missing)
+  const view3 = document.createElement('canvas'); view3.className = 'sp-view'; view3.setAttribute('aria-hidden', 'true');
+  let win3d;
   // ---------- the window frame, its shade, and electrochromic dimming on the 787 ----------
   let frameKey = '', frame = null, shadeF = 0, tint = 0, dragging = false;
   const TINTS = [[0, 1], [.3, .93], [.5, .82], [.68, .66], [.86, .48]]; // overlay strength, glass brightness
@@ -477,7 +481,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (spec.ec) shadeF = 0; else tint = 0;
     const port = $('.sp-port');
     view.remove(); port.innerHTML = frame.html; port.style.aspectRatio = String(frame.ratio);
-    port.querySelector('.sp-glass').prepend(view); view.style.cssText = frame.view;
+    port.querySelector('.sp-glass').prepend(view, view3); view.style.cssText = view3.style.cssText = frame.view;
     port.classList.toggle('ec', spec.ec);
     if (spec.ec) port.querySelectorAll('.sp-ec-b').forEach(b => b.onclick = () => setTint(tint + +b.dataset.d));
     else {
@@ -731,7 +735,10 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (mode === 'window') {
       const md = cabinMood({sunAlt: st.sun.alt, ground: st.ground, alt: st.alt}), port = $('.sp-port');
       port.style.setProperty('--day', smooth(-6, 10, st.sun.alt).toFixed(3)); port.style.setProperty('--wash', md.wash); port.style.setProperty('--cabin', md.hemi.toFixed(2));
-      await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
+      if (win3d === undefined) { try { win3d = webglOK() ? windowView(view3) : null; } catch (e) { console.warn(e); win3d = null; } }
+      view.hidden = !!win3d; view3.hidden = !win3d;
+      if (win3d) await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update});
+      else await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
     }
     else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
     const clock = clockParts(new Date(time), leg().o[3]).time + ' ' + leg().origin + ' · ' + clockParts(new Date(time), leg().d[3]).time + ' ' + leg().destination;
