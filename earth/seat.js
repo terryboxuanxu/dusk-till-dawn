@@ -5,7 +5,7 @@ import {sunVector, clockParts} from './solar.js';
 import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
-import {cabin3d} from './cabin3d.js?v=4';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -219,7 +219,7 @@ export async function paintWindow(canvas, st, side, opts = {}) {
   const img = await loadImagery().catch(() => null);
   onTile = opts.onUpdate ? (() => { clearTimeout(paintWindow.t); paintWindow.t = setTimeout(opts.onUpdate, 120); }) : null;
   const coarse = matchMedia('(pointer:coarse)').matches;
-  const W = opts.fast ? 150 : coarse ? 210 : 270, H = Math.round(W * 4 / 3), buf = paintWindow.buf || (paintWindow.buf = document.createElement('canvas'));
+  const W = opts.fast ? 150 : coarse ? 210 : 270, H = Math.round(W * (opts.aspect || 4 / 3)), buf = paintWindow.buf || (paintWindow.buf = document.createElement('canvas'));
   buf.width = W; buf.height = H;
   const bx = buf.getContext('2d'), out = bx.createImageData(W, H), px = out.data;
   const alt = st.alt ?? (st.ground ? .05 : CRUISE), low = 1 - smooth(2, 8, alt);
@@ -295,7 +295,7 @@ export async function paintWindow(canvas, st, side, opts = {}) {
   if (!canvas) return buf;
   const cw = canvas.clientWidth, ch = canvas.clientHeight, dpr = Math.min(devicePixelRatio, 2);
   if (!cw || !ch) return buf;
-  if (canvas.width !== Math.round(cw * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
   const x = canvas.getContext('2d');
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
@@ -358,6 +358,64 @@ function drawWing(x, w, h, side, light, liv) {
 }
 
 // ---------- the page ----------
+// ---------- the window: a standard airliner window in layers, with the same opening as the 3D cabin ----------
+// Front to back: sidewall and moulded reveal, pull-down shade, inner scratch pane (with its breather hole),
+// the rest of the reveal, then the outer pane with the view. Units are millimetres.
+function sePath(a, b, n, cx, cy, seg = 72) {
+  let d = '';
+  for (let i = 0; i < seg; i++) {
+    const t = i / seg * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = Math.pow(Math.pow(Math.abs(c) / a, n) + Math.pow(Math.abs(s) / b, n), -1 / n);
+    d += (i ? 'L' : 'M') + (cx + r * c).toFixed(1) + ' ' + (cy - r * s).toFixed(1);
+  }
+  return d + 'Z';
+}
+function windowFrame(spec) {
+  const a = spec.a * 1000, b = spec.b * 1000, n = spec.n, D = 100, ah = a + 40, bh = b + 45, mx = 70, my = 85;
+  const W = 2 * (ah + mx), H = 2 * (bh + my), cx = W / 2, cy = H / 2;
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  // the opening at depth d (0 = lining, D = outer pane); deeper outlines sit a little higher, as seen from a seat
+  const at = d => {
+    const e = d <= 7 ? lerp([40, 45], [33, 38], d / 7) : d <= 20 ? lerp([33, 38], [26, 31], (d - 7) / 13) : lerp([26, 31], [0, 0], (d - 20) / (D - 20));
+    const o = {a: a + e[0], b: b + e[1], cy: cy - .15 * d}; o.d = sePath(o.a, o.b, n, cx, o.cy); return o;
+  };
+  const hole = at(0), lip = at(20), shade = at(D * .5), scratch = at(D * .74), pane = at(D), inner = {d: sePath(a * .8, b * .86, n, cx, pane.cy)};
+  const pc = v => (v * 100).toFixed(3) + '%';
+  const box = (o, k = 1) => `left:${pc((cx - o.a * k) / W)};top:${pc((o.cy - o.b * k) / H)};width:${pc(2 * o.a * k / W)};height:${pc(2 * o.b * k / H)}`;
+  const mask = (d, blur) => {
+    // double quotes inside the SVG (they get encoded), single quotes around it: this lands in a style="" attribute
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${blur ? `<filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${blur}"/></filter>` : ''}<path fill-rule="evenodd" d="${d}"${blur ? ' filter="url(#f)"' : ''}/></svg>`;
+    const u = `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}')`;
+    return `-webkit-mask-image:${u};mask-image:${u}`;
+  };
+  const vb = `viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"`, yG = (id, o, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${(o.cy - o.b).toFixed(1)}" x2="0" y2="${(o.cy + o.b).toFixed(1)}">${stops.map(([t, c]) => `<stop offset="${t}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  const html = `
+    <div class="sp-glass" style="${mask(pane.d)}"><div class="sp-tint"></div><div class="sp-haze" style="${mask(pane.d + inner.d, 7)}"></div></div>
+    <svg class="sp-layer" ${vb} aria-hidden="true"><defs>${yG('rvB', shade, [[0, '#5f656c'], [.5, '#a9acae'], [1, '#d8d7d2']])}</defs>
+      <path fill-rule="evenodd" d="${shade.d + pane.d}" fill="url(#rvB)"/>
+      <path fill-rule="evenodd" d="${shade.d + pane.d}" fill="#fff" class="sp-dayglow"/>
+      <path d="${pane.d}" fill="none" stroke="#2e333a" stroke-opacity=".6" stroke-width="2.4"/></svg>
+    <div class="sp-scratch" style="${mask(scratch.d)}"><i class="sp-breather" style="left:${pc(cx / W)};top:${pc((scratch.cy + scratch.b * .8) / H)}"></i></div>
+    ${spec.ec ? '' : `<div class="sp-shade" style="${mask(shade.d)}"><div class="sp-shade-track" style="${box(shade)}"><div class="sp-shade-panel">
+      <span class="sp-grip" role="slider" tabindex="0" aria-label="Window shade" aria-valuemin="0" aria-valuemax="100"></span></div></div></div>`}
+    <svg class="sp-layer" ${vb} aria-hidden="true"><defs>
+      <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f0eb"/><stop offset=".55" stop-color="#e7e5df"/><stop offset="1" stop-color="#d6d3cc"/></linearGradient>
+      <radialGradient id="vig" cx=".5" cy=".46" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>
+      <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--wash,#fff)" stop-opacity=".55"/><stop offset=".45" stop-color="var(--wash,#fff)" stop-opacity="0"/></linearGradient>
+      ${yG('lip', hole, [[0, '#c3c2bd'], [.45, '#eeede8'], [1, '#ffffff']])}${yG('rvF', lip, [[0, '#7c8288'], [.5, '#bdbfbf'], [1, '#e6e5e0']])}</defs>
+      <path fill-rule="evenodd" d="M0 0H${W}V${H}H0Z${hole.d}" fill="url(#wall)"/>
+      <path fill-rule="evenodd" d="M0 0H${W}V${H}H0Z${hole.d}" fill="url(#wash)" class="sp-washlayer"/>
+      <path fill-rule="evenodd" d="M0 0H${W}V${H}H0Z${hole.d}" fill="url(#vig)"/>
+      <path fill-rule="evenodd" d="${hole.d + lip.d}" fill="url(#lip)"/>
+      <path fill-rule="evenodd" d="${lip.d + shade.d}" fill="url(#rvF)"/>
+      <path d="${hole.d}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/>
+      <path d="M${(mx * .32).toFixed(1)} 0V${H}M${(W - mx * .32).toFixed(1)} 0V${H}" stroke="#a9a59d" stroke-opacity=".5" stroke-width="1.6"/><path d="M${(mx * .32 + 1.6).toFixed(1)} 0V${H}M${(W - mx * .32 + 1.6).toFixed(1)} 0V${H}" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/></svg>
+    ${spec.ec ? `<div class="sp-ec" role="group" aria-label="Window dimming" style="top:${pc((cy + bh + my * .45) / H)}">
+      <button type="button" class="sp-ec-b" data-d="-1" aria-label="Lighter"><svg viewBox="0 0 20 20"><path d="M5 12.5 10 7.5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="sp-ec-leds" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <button type="button" class="sp-ec-b" data-d="1" aria-label="Darker"><svg viewBox="0 0 20 20"><path d="M5 7.5 10 12.5l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>` : ''}`;
+  return {html, ratio: W / H, aspect: b / a, view: box(pane, 1.015)};
+}
+
 export function seatPage(root, {fmtDur, onClose}) {
   let trip, sun, seat, legIx = 0, airline = null, carriers = [], type, cabin, chosen, cities = [], time, playing = false, raf = 0;
   let mode = 'aircraft', cab3d = null;
@@ -383,11 +441,12 @@ export function seatPage(root, {fmtDur, onClose}) {
     <p class="sp-hint" hidden>Drag to look around · choose a window</p>
     <div class="sp-windowview" hidden>
       <button type="button" class="chip metal sp-wclose">Back to the cabin</button>
-      <div class="sp-port"><canvas class="sp-view" aria-hidden="true"></canvas><div class="sp-blind"></div></div>
+      <div class="sp-port"><canvas class="sp-view" aria-hidden="true"></canvas></div>
       <div class="sp-winfo">
         <p class="sp-caption" aria-live="polite"></p>
         <div class="sp-moments"></div>
         <div class="sp-scrub"><button class="play metal sp-play" aria-label="Play the flight"><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6a.6.6 0 0 0 .9.5l9-5.8a.6.6 0 0 0 0-1L7.4 3.7a.6.6 0 0 0-.9.5Z"/></svg><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4" width="3" height="12" rx="1"/><rect x="11.5" y="4" width="3" height="12" rx="1"/></svg></button><input type="range" class="sp-time" min="0" max="1000" step="1" aria-label="Time in the flight"><span class="sp-clock"></span></div>
+        <p class="note sp-winhint"></p>
       </div>
     </div>
   </section>
@@ -408,6 +467,55 @@ export function seatPage(root, {fmtDur, onClose}) {
   <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
   $('.sp-back').onclick = () => onClose();
   const view = $('.sp-view');
+  // ---------- the window frame, its shade, and electrochromic dimming on the 787 ----------
+  let frameKey = '', frame = null, shadeF = 0, tint = 0, dragging = false;
+  const TINTS = [[0, 1], [.3, .93], [.5, .82], [.68, .66], [.86, .48]]; // overlay strength, glass brightness
+  function renderPort() {
+    const spec = windowSpec(type, AIRCRAFT[type].body), key = JSON.stringify(spec);
+    if (key === frameKey) return;
+    frameKey = key; frame = windowFrame(spec);
+    if (spec.ec) shadeF = 0; else tint = 0;
+    const port = $('.sp-port');
+    view.remove(); port.innerHTML = frame.html; port.style.aspectRatio = String(frame.ratio);
+    port.querySelector('.sp-glass').prepend(view); view.style.cssText = frame.view;
+    port.classList.toggle('ec', spec.ec);
+    if (spec.ec) port.querySelectorAll('.sp-ec-b').forEach(b => b.onclick = () => setTint(tint + +b.dataset.d));
+    else {
+      const track = port.querySelector('.sp-shade-track'), grip = port.querySelector('.sp-grip'), panel = port.querySelector('.sp-shade-panel');
+      const at = e => { const r = track.getBoundingClientRect(); return ((e.clientY - r.top) / r.height - .07) / .93; };
+      let off = 0;
+      panel.onpointerdown = e => { e.preventDefault(); dragging = true; off = at(e) - shadeF; panel.setPointerCapture(e.pointerId); port.classList.add('dragging'); };
+      panel.onpointermove = e => { if (dragging) setShade(at(e) - off); };
+      panel.onpointerup = panel.onpointercancel = () => { dragging = false; port.classList.remove('dragging'); };
+      grip.onkeydown = e => {
+        const k = {ArrowDown: .1, ArrowUp: -.1, PageDown: .25, PageUp: -.25}[e.key];
+        if (k !== undefined) setShade(shadeF + k); else if (e.key === 'Home') setShade(0); else if (e.key === 'End') setShade(1); else return;
+        e.preventDefault();
+      };
+    }
+    $('.sp-winhint').textContent = spec.ec ? 'No shade on a 787: the buttons under the window dim the glass in five steps.' : 'Drag the shade by its handle to pull it down.';
+    setShade(shadeF, true); setTint(tint, true);
+    cab3d?.setWindow({shade: shadeF, tint});
+  }
+  function setShade(f, quiet) {
+    shadeF = Math.max(0, Math.min(1, f));
+    const panel = $('.sp-shade-panel');
+    if (panel) {
+      panel.style.transform = `translateY(${(-(1 - (.07 + .93 * shadeF)) * 100).toFixed(2)}%)`;
+      const g = $('.sp-grip'); g.setAttribute('aria-valuenow', Math.round(shadeF * 100));
+      g.setAttribute('aria-valuetext', shadeF < .03 ? 'Open' : shadeF > .97 ? 'Closed' : Math.round(shadeF * 100) + '% down');
+    }
+    if (!quiet) cab3d?.setWindow({shade: shadeF});
+  }
+  function setTint(k, quiet) {
+    tint = Math.max(0, Math.min(4, k));
+    const port = $('.sp-port');
+    port.style.setProperty('--tint', TINTS[tint][0]); port.style.setProperty('--glassb', TINTS[tint][1]);
+    port.querySelectorAll('.sp-ec-leds i').forEach((i, n) => i.classList.toggle('on', n < tint));
+    port.querySelectorAll('.sp-ec-b').forEach(b => { b.disabled = +b.dataset.d < 0 ? tint === 0 : tint === 4; });
+    const ec = port.querySelector('.sp-ec'); if (ec) ec.title = tint ? 'Dimmed, step ' + tint + ' of 4' : 'Clear';
+    if (!quiet) cab3d?.setWindow({tint});
+  }
   const leg = () => trip.legs[legIx];
   const cityName = code => { for (const l of trip.legs) { if (l.origin === code) return l.o[0]; if (l.destination === code) return l.d[0]; } return code; };
   const layout = () => AIRCRAFT[type].cabins[cabin].layout;
@@ -453,7 +561,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     $('.sp-windowview').hidden = m !== 'window';
     if (m !== 'window') { playing = false; root.classList.remove('playing'); }
     if (m === 'aircraft') { cab3d?.stop(); return; }
-    if (!cab3d) cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d)});
+    if (!cab3d) { cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d)}); cab3d.setWindow({shade: shadeF, tint}); }
     buildCabin(); cab3d.start();
     if (m === 'cabin') cab3d.focus(chosen.row, sideOf(chosen.letter, layout()));
     paint();
@@ -509,7 +617,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
     $('.sp-typical').textContent = (airline ? AIRLINES[airline].name + ' flies ' + leg().origin + '–' + leg().destination + ' nonstop. ' : '')
       + 'Types shown are in its fleet and can fly ' + Math.round(leg().km).toLocaleString('en-US') + ' km; the one on your day may differ. Cabin layouts are typical.';
-    renderProfile();
+    renderProfile(); renderPort();
   }
   function renderCabin() {
     const t = AIRCRAFT[type], cabs = $('.sp-cabins'); cabs.replaceChildren();
@@ -620,7 +728,11 @@ export function seatPage(root, {fmtDur, onClose}) {
     const t = AIRCRAFT[type], c = t.cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= t.wing[0] && chosen.row <= t.wing[1];
     const st = stateAt(trip, time);
     const update = () => { if (!playing && !root.hidden) paint(); };
-    if (mode === 'window') await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update});
+    if (mode === 'window') {
+      const md = cabinMood({sunAlt: st.sun.alt, ground: st.ground, alt: st.alt}), port = $('.sp-port');
+      port.style.setProperty('--day', smooth(-6, 10, st.sun.alt).toFixed(3)); port.style.setProperty('--wash', md.wash); port.style.setProperty('--cabin', md.hemi.toFixed(2));
+      await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
+    }
     else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
     const clock = clockParts(new Date(time), leg().o[3]).time + ' ' + leg().origin + ' · ' + clockParts(new Date(time), leg().d[3]).time + ' ' + leg().destination;
     $('.sp-clock').textContent = fmtDur(Math.round((time - start()) / 60000));

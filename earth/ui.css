@@ -384,14 +384,9 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-windowview{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:36px;padding:64px 40px 28px;
   background:radial-gradient(70% 90% at 28% 50%,#2a2f37,#0c0e12 75%)}
 .sp-windowview[hidden]{display:none}
-.sp-windowview .sp-port{height:min(100%,480px);width:auto;aspect-ratio:3/4}
+.sp-windowview .sp-port{height:min(100%,500px);width:auto}
 .sp-winfo{display:flex;flex-direction:column;gap:14px;min-width:0;max-width:520px}
 .sp-wclose{position:absolute;top:14px;left:16px;z-index:5}
-.sp-port{position:relative;align-self:center;width:min(100%,300px);aspect-ratio:3/4;border-radius:46% / 38%;padding:16px;
-  background:linear-gradient(145deg,#f4f6f8,#c9cfd6 45%,#e8ebee);box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 80px rgba(170,200,240,.08),inset 0 2px 3px rgba(255,255,255,.9),inset 0 -3px 6px rgba(0,0,0,.18)}
-.sp-port::after{content:"";position:absolute;inset:16px;border-radius:44% / 36%;box-shadow:inset 0 0 0 3px rgba(40,46,56,.55),inset 0 6px 18px rgba(0,0,0,.55);pointer-events:none}
-.sp-view{display:block;width:100%;height:100%;border-radius:44% / 36%;background:#0a0d14}
-.sp-blind{position:absolute;left:16px;right:16px;top:16px;height:9%;border-radius:44% 44% 0 0 / 100% 100% 0 0;background:linear-gradient(180deg,#e9ecef,#cfd4da);box-shadow:0 2px 4px rgba(0,0,0,.25);pointer-events:none}
 .sp-caption{margin:0;display:flex;flex-direction:column;gap:6px;min-height:42px}
 .sp-caption b{font:600 20px/1.2 var(--display);letter-spacing:-.015em}
 .sp-caption span{font-size:12.5px;line-height:1.5;color:var(--ink-2)}
@@ -402,6 +397,49 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-clock{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
 .sp-play{flex:0 0 40px;height:40px}
 .sp-play.play .i-play{display:block}.sp-play.play .i-pause{display:none}.seat-page.playing .sp-play.play .i-pause{display:block}.seat-page.playing .sp-play.play .i-play{display:none}
+
+/* the window: sidewall, reveal, shade, scratch pane and outer pane in layers (built in seat.js) */
+.sp-port{position:relative;align-self:center;width:min(100%,320px);aspect-ratio:.68;container-type:inline-size;border-radius:4.5cqw;overflow:hidden;isolation:isolate;
+  box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06),0 0 90px rgba(170,200,240,.07)}
+.sp-port>*{position:absolute;inset:0;width:100%;height:100%}
+.sp-layer{pointer-events:none}
+.sp-glass{background:#0a0d14;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.sp-view{position:absolute;display:block;filter:brightness(var(--glassb,1));transition:filter 1.4s var(--ease)}
+.sp-tint{position:absolute;inset:0;background:#0b3a55;mix-blend-mode:multiply;opacity:var(--tint,0);transition:opacity 1.4s var(--ease)}
+/* the outer pane: a little haze and softening toward its edge */
+.sp-haze{position:absolute;inset:0;background:rgba(214,228,242,.14);-webkit-backdrop-filter:blur(1.4px);backdrop-filter:blur(1.4px);-webkit-mask-size:100% 100%;mask-size:100% 100%}
+.sp-dayglow{opacity:calc(var(--day,1) * .32)}
+.sp-washlayer{opacity:calc(var(--cabin,1) * .5)}
+/* inner scratch pane: a faint reflection of the cabin and the breather hole */
+.sp-scratch{pointer-events:none;-webkit-mask-size:100% 100%;mask-size:100% 100%;
+  background:linear-gradient(118deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.1) 42%,rgba(255,255,255,.025) 50%,rgba(255,255,255,0) 58%),
+    radial-gradient(90% 38% at 50% 104%,rgba(255,244,228,calc(.12 * var(--cabin,1))),rgba(255,244,228,0))}
+.sp-breather{position:absolute;width:1.3cqw;height:1.3cqw;min-width:3px;min-height:3px;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 38% 34%,rgba(255,255,255,.55),rgba(40,44,50,.85) 58%,rgba(40,44,50,.4));box-shadow:0 0 0 .3cqw rgba(255,255,255,.08)}
+/* pull-down shade: drag it by the handle */
+.sp-shade{-webkit-mask-size:100% 100%;mask-size:100% 100%}
+.sp-shade-track{position:absolute}
+.sp-shade-panel{position:absolute;inset:0;cursor:grab;touch-action:none;transition:transform .45s var(--ease);
+  background:linear-gradient(180deg,#eeede9 0%,#e5e3de 78%,#d7d5cf 100%);filter:brightness(calc(.72 + var(--day,1) * .3));
+  box-shadow:0 1.2cqw 2.6cqw rgba(0,0,0,.38)}
+.sp-port.dragging .sp-shade-panel{transition:none;cursor:grabbing}
+.sp-grip{position:absolute;left:0;right:0;bottom:0;height:7%;min-height:10px;outline:none;
+  background:linear-gradient(180deg,#d9d7d1,#c4c2bc 60%,#aeaca6);border-top:1px solid rgba(255,255,255,.7)}
+.sp-grip::after{content:"";position:absolute;left:50%;top:50%;width:26%;height:38%;transform:translate(-50%,-50%);border-radius:99px;
+  background:linear-gradient(180deg,rgba(0,0,0,.22),rgba(0,0,0,.08));box-shadow:inset 0 1px 2px rgba(0,0,0,.25),0 1px 0 rgba(255,255,255,.6)}
+.sp-grip:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+/* 787 electrochromic dimmer, under the window like the real one */
+.sp-ec{position:absolute;inset:auto;left:50%;width:auto;height:auto;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2.4cqw;padding:1.2cqw;border-radius:99px;
+  background:linear-gradient(180deg,#f4f3ef,#dddbd5);box-shadow:inset 0 1px 0 #fff,0 .6cqw 1.6cqw rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.08)}
+.sp-ec-b{width:max(30px,9cqw);height:max(30px,9cqw);border-radius:50%;display:grid;place-items:center;color:#3b4048;background:linear-gradient(180deg,#fff,#e6e4df);
+  box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 -1px 0 rgba(0,0,0,.06);transition:transform .2s var(--spring)}
+.sp-ec-b svg{width:60%;height:60%}
+.sp-ec-b:active{transform:scale(.92)}
+.sp-ec-b:disabled{opacity:.4;cursor:default}
+.sp-ec-leds{display:flex;gap:1.2cqw}
+.sp-ec-leds i{width:max(5px,1.6cqw);height:max(5px,1.6cqw);border-radius:50%;background:#b9bcc2;box-shadow:inset 0 1px 1px rgba(0,0,0,.25);transition:background .3s,box-shadow .3s}
+.sp-ec-leds i.on{background:#6fb8ff;box-shadow:0 0 1.4cqw rgba(111,184,255,.9)}
+.sp-winhint{margin:0}
 
 /* cards below the stage: flat glass (the page behind is already dark) */
 .sp-card{border-radius:24px;padding:18px;min-height:0;display:flex;flex-direction:column;gap:14px;
@@ -463,7 +501,7 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 @media (max-width:900px){
   .sp-grid{grid-template-columns:minmax(0,1fr)}
   .sp-windowview{grid-template-columns:1fr;justify-items:center;align-content:start;overflow:auto;padding:62px 16px 16px;gap:16px}
-  .sp-windowview .sp-port{height:auto;width:min(64vw,260px)}
+  .sp-windowview .sp-port{height:auto;width:min(68vw,290px)}
   .sp-winfo{width:100%}
 }
 @media (max-width:640px){

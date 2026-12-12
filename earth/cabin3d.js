@@ -37,6 +37,13 @@ const MOODS = {
   dim: {cove: '#ffcf9c', wash: '#ffd6ac', sky: '#e6d6c6', ground: '#4a4038', fog: '#2a2521', hemi: .3, down: .1, exp: .94, env: .2, path: .85, read: .65, screen: .9, ceilI: .32, washI: .28},
   night: {cove: '#3d56e6', wash: '#5b6df2', sky: '#55639f', ground: '#262b4a', fog: '#0f1328', hemi: .2, down: .04, exp: .96, env: .1, path: 1, read: 1, screen: 1, ceilI: .7, washI: .55}
 };
+// Shared with the window view so the frame there has the same opening as the 3D cabin.
+export function windowSpec(type, body) { const F = FAMILY[TYPE_FAMILY[type] || BODY_FAMILY[body]] || FAMILY.b777; return {a: F.a, b: F.b, n: F.n, ec: !!F.ec}; }
+function pickMood(o) {
+  const alt = o.sunAlt, high = (o.alt ?? 11) > 6;
+  return o.ground ? 'boarding' : !high ? (alt < -2 ? 'dim' : 'day') : alt <= -8 ? 'night' : alt < 9 ? 'dawn' : 'day';
+}
+export function cabinMood(o) { const name = pickMood(o); return {name, ...MOODS[name]}; }
 const HI = {curve: 5, bevel: 2, th: 48, rings: 5, ring: 7}, LO = {curve: 3, bevel: 1, th: 32, rings: 4, ring: 5};
 const QS = {curve: 2, bevel: 1}; // small parts: fewer segments, the rounding still reads
 
@@ -114,6 +121,7 @@ function orient(g, ref) {
   g.index.needsUpdate = true; return g;
 }
 // superellipse radius at angle th (an airliner window is close to one)
+export const superellipse = (a, b, n, th) => Math.pow(Math.pow(Math.abs(Math.cos(th)) / a, n) + Math.pow(Math.abs(Math.sin(th)) / b, n), -1 / n);
 const se = (a, b, n, th) => Math.pow(Math.pow(Math.abs(Math.cos(th)) / a, n) + Math.pow(Math.abs(Math.sin(th)) / b, n), -1 / n);
 const rectR = (hw, hh, th) => Math.min(hw / Math.max(1e-9, Math.abs(Math.cos(th))), hh / Math.max(1e-9, Math.abs(Math.sin(th))));
 function angles(N, hw, hh) {
@@ -364,6 +372,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
 
   let group = null, mats = null, cfg = null, panes = [], hi = [], shades = [], viewTex = null, otherTex = null, hovered = null;
   let yaw = 0, pitch = -.05, base = V(), dirty = true, raf = 0, anim = null, openWin = null;
+  const winState = {shade: 0, tint: 0}; // the chosen window, as set in the window view
   const mood = {}, moodTo = {};
   let moodName = 'boarding', sunDir = V(0, 1, 0), sunOn = 0;
   for (const [k, v] of Object.entries(MOODS.boarding)) { mood[k] = typeof v === 'string' ? new THREE.Color(v) : v; moodTo[k] = typeof v === 'string' ? new THREE.Color(v) : v; }
@@ -450,7 +459,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       inst(bay.geo, mats.wall, at); inst(rv.geo, mats.reveal, at);
       const pane = inst(paneGeo(rv, F, σ, 1.012, -.002, Q.th), mats.pane[σ > 0 ? 0 : 1], at, {cast: false, receive: false});
       pane.userData.info = xs.map((x, i) => ({side: σ > 0 ? 'left' : 'right', x, i, row: Math.max(rows[0], Math.min(rows[1], rows[0] + Math.round((x - .25) / P)))}));
-      pane.userData.tint = xs.map((x, i) => ec ? (hash(i * 3.1 + σ * 17) < .16 ? 2 : hash(i * 5.7 + σ * 3) < .2 ? 1 : 0) : 0);
+      pane.userData.tint = xs.map((x, i) => ec ? (hash(i * 3.1 + σ * 17) < .16 ? 4 : hash(i * 5.7 + σ * 3) < .2 ? 2 : 0) : 0);
       panes.push(pane);
       inst(paneGeo(rv, F, σ, 1.1, D * .26, Q.th), mats.glass, at, {cast: false, receive: false});
       const h = new THREE.Mesh(rv.geo, mats.hi); h.matrixAutoUpdate = false; h.visible = false; group.add(h); hi.push(h);
@@ -589,7 +598,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const S = new THREE.Matrix4(), M = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const sd of shades) {
       sd.xs.forEach((x, i) => {
-        const f = openWin && openWin.side === sd.side && openWin.i === i ? 0 : sd.drop[i];
+        const f = openWin && openWin.side === sd.side && openWin.i === i ? winState.shade : sd.drop[i];
         if (f < .01) { sd.sh.setMatrixAt(i, zero); sd.bar.setMatrixAt(i, zero); return; }
         sd.sh.setMatrixAt(i, M.copy(T(x, 0, 0)).multiply(sd.frame).multiply(S.makeScale(1, f, 1)));
         sd.bar.setMatrixAt(i, M.copy(T(x, 0, 0)).multiply(sd.frame).multiply(T(0, -sd.Hsh * f, .006)));
@@ -598,7 +607,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     }
     renderer.shadowMap.needsUpdate = true; dirty = true;
   }
-  const TINT = [new THREE.Color('#ffffff'), new THREE.Color('#9fb0d8'), new THREE.Color('#4e5d8a')], OTHER = new THREE.Color('#c8cfd8'), tmp = new THREE.Color();
+  const TINT = ['#ffffff', '#c9d3ea', '#93a4cc', '#5e6f9e', '#36426a'].map(c => new THREE.Color(c)), OTHER = new THREE.Color('#c8cfd8'), tmp = new THREE.Color();
   function applyView() {
     if (!cfg) return;
     for (const p of panes) {
@@ -606,7 +615,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       p.material.map = mine ? viewTex : otherTex; p.material.needsUpdate = true;
       p.userData.info.forEach((inf, i) => {
         const open = openWin && openWin.side === inf.side && openWin.i === i;
-        tmp.copy(TINT[open ? 0 : p.userData.tint[i]]); if (!mine) tmp.multiply(OTHER);
+        tmp.copy(TINT[open ? winState.tint : p.userData.tint[i]]); if (!mine) tmp.multiply(OTHER);
         p.setColorAt(i, tmp);
       });
       if (p.instanceColor) p.instanceColor.needsUpdate = true;
@@ -664,8 +673,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const on = smooth(-1, 7, alt);
     sun.intensity = 5.5 * on; sun.color.set('#ffb070').lerp(new THREE.Color('#fff4e4'), smooth(2, 25, alt));
     if (d.distanceTo(sunDir) > .01 || Math.abs(on - sunOn) > .01) { sunDir.copy(d); sunOn = on; aimSun(); }
-    const airborne = !o.ground, high = (o.alt ?? 11) > 6;
-    setMood(!airborne ? 'boarding' : !high ? (alt < -2 ? 'dim' : 'day') : alt <= -8 ? 'night' : alt < 9 ? 'dawn' : 'day');
+    setMood(pickMood(o));
     dirty = true;
   }
 
@@ -734,6 +742,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
   }
   return {
     build, focus, setViewCanvas, setLight, resize,
+    setWindow({shade, tint} = {}) { if (shade !== undefined) winState.shade = shade; if (tint !== undefined) winState.tint = tint; applyShades(); applyView(); },
     redraw() { if (viewTex) viewTex.needsUpdate = true; dirty = true; },
     start() { resize(); cancelAnimationFrame(raf); loop(); },
     stop() { cancelAnimationFrame(raf); },
