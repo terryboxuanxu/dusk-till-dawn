@@ -537,8 +537,11 @@ try {
   if (location.hash === '#earth') { enter(); start(); } else el('welcome').showModal();
 } catch (err) {
   el('loading').hidden = true;
-  emptyState(el('error'), {glyph: '!', title: 'The globe could not load', reason: (err?.message || 'WebGL or the imagery failed to load.') + ' Check your connection, then reload.'});
+  const gl = /webgl/i.test(err?.message || '');
+  emptyState(el('error'), {glyph: '!', title: 'The globe could not load', reason: gl
+    ? 'This browser could not start 3D graphics (WebGL). Turn on hardware acceleration in its settings, or try another browser.'
+    : (err?.message || 'The imagery failed to load.') + ' Check your connection, then reload.'});
   el('error').classList.add('glass');
-  const b = document.createElement('button'); b.className = 'primary'; b.textContent = 'Try again'; b.style.marginTop = '12px'; b.onclick = () => location.reload();
+  const b = document.createElement('button'); b.className = 'primary'; b.textContent = 'Try again'; b.style.cssText = 'grid-column:2;justify-self:start;margin-top:12px;padding:0 18px'; b.onclick = () => location.reload();
   el('error').append(b);
 }
