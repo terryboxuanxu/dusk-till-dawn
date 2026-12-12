@@ -500,9 +500,12 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 
 @media (max-width:900px){
   .sp-grid{grid-template-columns:minmax(0,1fr)}
-  .sp-windowview{grid-template-columns:1fr;justify-items:center;align-content:start;overflow:auto;padding:62px 16px 16px;gap:16px}
-  .sp-windowview .sp-port{height:auto;width:min(68vw,290px)}
-  .sp-winfo{width:100%}
+  /* one column: the window above its controls, and the stage grows to fit both */
+  .sp-windowview{display:flex;flex-direction:column;align-items:center;padding:62px 16px 18px;gap:16px}
+  .seat-page[data-mode=window] .sp-stage{height:auto;min-height:0}
+  .seat-page[data-mode=window] .sp-windowview{position:relative;inset:auto;overflow:visible}
+  .sp-windowview .sp-port{flex:none;height:auto;width:min(68vw,300px)}
+  .sp-winfo{width:100%;max-width:560px}
 }
 @media (max-width:640px){
   .seat-page{padding:0 12px calc(16px + var(--safe-b));gap:12px}
@@ -527,8 +530,7 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
   .sp-enter{left:16px;right:16px}
   .sp-wclose{display:none}
   /* window mode on a phone: let the stage grow so the controls are never cut off */
-  .seat-page[data-mode=window] .sp-stage{height:auto;min-height:0}
-  .seat-page[data-mode=window] .sp-windowview{position:relative;inset:auto;overflow:visible;padding:60px 14px 16px}
+  .seat-page[data-mode=window] .sp-windowview{padding:60px 14px 16px}
   /* long lists scroll sideways instead of pushing the seat map down */
   .sp-airlines{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scroll-snap-type:x proximity;scrollbar-width:none}
   .sp-airlines::-webkit-scrollbar{display:none}
