@@ -10,7 +10,7 @@ import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} f
 import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=2';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
-root.innerHTML='<link rel="stylesheet" href="./planner.css?v=2"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
+root.innerHTML='<link rel="stylesheet" href="./planner.css?v=3"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
 let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='';
