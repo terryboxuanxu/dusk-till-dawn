@@ -1,4 +1,4 @@
-import {calibrate, brow, glazing, surface, measures} from './frames.js?v=1';
+import {calibrate, brow, glazing, surface, measures} from './frames.js?v=2';
 export {measures};
 // Side views of each aircraft type, drawn to scale from published dimensions, in a simplified version of the airline's livery.
 // Units are metres; x runs from the nose (0) to the tail, y down from the fuselage centreline.
@@ -89,7 +89,7 @@ function smooth(pts, closed = true) {
 
 function geometry(k) {
   const t = TYPES[k], F = FAM[t.fam], r = t.D / 2, L = t.L, D = t.D;
-  const nose = brow(t.fam,r), ln = nose.end, yt = nose.y, xc = L - F.cone * D, xu = L - F.up * D, yT = F.ty * r, hT = F.th * r, lb = ln * .9;
+  const nose = brow(t.fam,r), ln = nose.end, yt = nose.y, xc = L - F.cone * D, xu = L - F.up * D, yT = F.ty * r, hT = F.th * r, lb = ln * .84;
   // curves as cubic Béziers, looked up by x
   const bez = (p0, p1, p2, p3) => { const pts = []; for (let i = 0; i <= 80; i++) { const u = i / 80, v = 1 - u; pts.push([v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0], v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1]]); } return pts; };
   const at = (pts, x) => { let i = 1; while (i < pts.length - 1 && pts[i][0] < x) i++; const a = pts[i - 1], b = pts[i]; return lerp(a[1], b[1], Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0] || 1)))); };

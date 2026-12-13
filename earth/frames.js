@@ -41,44 +41,79 @@ export function calibrate(table){
   if(k==='B738')t.H=12.55
  }
 }
-// Original fair curves. Points describe tangent handles, not imported paths.
+// Independent dimensioned flight-deck studies. Metres from nose and body axis.
+// In profile only the glazing on the near side is visible. Stations estimated
+// from the annotated aircraft length, section depth and 1L position.
+const decks = {
+ '787': {
+  nose:[1.12,1.39,-.21,2.24,-.92,8.5], c:[.28,.67,1.24,2.13],
+  panes:['M1.46 -.215 L2.245 -.865 Q2.34 -.926 2.61 -.89 L1.92 -.24 Q1.82 -.18 1.46 -.215Z',
+    'M2.055 -.216 L2.736 -.862 Q2.79 -.906 3.15 -.858 Q3.31 -.826 3.36 -.71 L3.456 -.476 Q3.49 -.377 3.39 -.33 L3.01 -.16 Q2.94 -.126 2.79 -.136 L2.07 -.172Z'],
+  wiper:[1.52,-.17,2,-.23], seal:.067
+ },
+ '777': {
+  nose:[.83,1.51,-.38,2.38,-1.06,8.35], c:[.31,.63,1.02,2.2],
+  panes:['M1.61 -.39 L2.4 -1.025 2.67 -1.045 2.27 -.45Z',
+    'M2.45 -.405 L2.83 -1.038 3.27 -1.04 3.055 -.276Z',
+    'M3.22 -.28 L3.43 -1.035 3.84 -.978 3.81 -.37Z'], wiper:[1.65,-.33,2.35,-.39]
+ },
+ '737': {
+  nose:[.67,1.47,-.43,2.09,-.915,6.11], c:[.42,.46,.65,1.58],
+  panes:['M1.55 -.428 L2.09 -.858 2.28 -.832 1.94 -.405Z',
+    'M2.025 -.39 L2.37 -.824 2.79 -.757 2.59 -.194Z',
+    'M2.69 -.186 L2.88 -.747 3.31 -.806 3.525 -.584Z'],wiper:[1.55,-.36,1.98,-.36]
+ },
+ a320:{
+  nose:[.59,1.30,-.827,1.79,-1.30,6.3], c:[.28,.59,.84,1.56],
+  panes:['M1.365 -.81 L1.79 -1.262 2.117 -1.266 1.815 -.858Z',
+   'M1.91 -.86 L2.207 -1.261 2.553 -1.265 2.549 -.76Z',
+   'M2.626 -.756 L2.629 -1.263 3.065 -1.257 3.18 -1.14 3.185 -.75Z'],wiper:[1.34,-.74,1.86,-.79]
+ },
+ a330:{
+  nose:[.98,1.05,-.501,1.72,-1.063,7.3], c:[.22,.69,1.07,1.75],
+  panes:['M1.15 -.502 L1.72 -1.018 2.077 -1.028 1.799 -.55Z',
+   'M1.93 -.522 L2.23 -1.031 Q2.28 -1.09 2.616 -1.037 L2.627 -.412 2.125 -.415Z',
+   'M2.735 -.407 L2.731 -1.035 3.17 -1.03 3.34 -.809 3.34 -.42Z'],wiper:[1.13,-.424,1.87,-.48]
+ },
+ a350:{
+  nose:[1.29,1.83,-.18,2.48,-.85,9.4], c:[.17,.88,1.26,2.18],
+  panes:['M1.866 -.178 L2.5 -.812 Q2.57 -.88 2.74 -.853 L2.46 -.348 Q2.37 -.222 1.866 -.178Z',
+   'M2.552 -.277 L2.876 -.824 Q2.932 -.926 3.161 -.892 L3.161 -.14 Q3.11 -.046 2.552 -.277Z',
+   'M3.282 -.11 L3.28 -.86 Q3.54 -.957 3.72 -.685 Q3.918 -.368 3.719 -.216 Q3.5 -.058 3.282 -.11Z'],
+  mask:'M1.593 .128 Q1.77 -.094 2.52 -.968 Q2.92 -1.299 3.61 -1.114 Q4.05 -.968 4.20 -.491 Q4.27 -.06 3.84 .071 Q3.29 .203 2.58 -.024 Q2.18 -.116 1.593 .128Z',wiper:[1.825,-.09,2.51,-.214]
+ },
+ a380:{
+  nose:[1.56,1.55,-.017,2.38,-.704,10.6], c:[.32,.72,1.40,2.6],
+  panes:['M1.64 -.01 L2.397 -.657 2.669 -.666 2.226 -.095Z',
+   'M2.341 -.072 L2.772 -.663 3.111 -.682 3.112 .175 2.813 .119Z',
+   'M3.273 .168 L3.269 -.684 3.749 -.682 Q3.945 -.665 3.953 -.39 L3.945 .056Z'],wiper:[1.71,.041,2.33,-.051]
+ }
+};
 export function brow(fam,r){
- const data={
-  '787':[.12,.46,.55,1.82,.78,3.85,1.45,7.6],
-  '737':[.28,.52,.59,1.35,.61,2.38,1.13,5.9],
-  a320:[.24,.57,.54,1.33,.63,2.75,1.08,6.1],
-  a330:[.21,.59,.59,1.55,.69,3.48,1.23,7.7],
-  a350:[.27,.63,.61,1.52,.63,3.65,1.46,9.8],
-  '777':[.24,.6,.58,1.7,.67,3.8,1.3,8.2],
-  a380:[.34,.59,.54,1.85,.62,4.0,1.3,10.8]
- }[fam];
- const [tip,flat,rake,a,b,c,p,end]=data;
- const y=tip*r, bend=fam==='787'?-.47*r:fam==='a380'?-.18*r:-.36*r;
- const cubic=(A,B,C,D,t)=>A*(1-t)**3+3*B*t*(1-t)**2+3*C*t*t*(1-t)+D*t**3;
- const pts=[];
- for(let i=0;i<=60;i++){
-  const t=i/60;
-  pts.push([cubic(0,0,a*flat,a,t),cubic(y,y-r*rake*.52,bend+r*b*.28,bend,t)]);
- }
- for(let i=1;i<=80;i++){
-  const t=i/80;
-  pts.push([cubic(a,a+p,c,end,t),cubic(bend,bend-r*(fam==='787'?.33:.49),-r,-r,t)]);
- }
+ const {nose:[y,x1,y1,x2,y2,end],c:[rise,h1,h2,h3]}=decks[fam],pts=[];
+ const curve=(x,y,a,b,c,d,e,f)=>{
+  for(let i=pts.length?1:0;i<=64;i++){
+   const t=i/64,v=1-t;
+   pts.push([v**3*x+3*v*v*t*a+3*v*t*t*c+t**3*e,v**3*y+3*v*v*t*b+3*v*t*t*d+t**3*f]);
+  }
+ };
+ curve(0,y,0,y-rise,x1-h1,y1+h1*(fam==='787'||fam==='a350'?.803:.38),x1,y1);
+ curve(x1,y1,x1+(x2-x1)*.33,y1+(y2-y1)*.33,x1+(x2-x1)*.66,y1+(y2-y1)*.66,x2,y2);
+ curve(x2,y2,x2+h2,y2-Math.min((y1-y2)/(x2-x1)*h2,r+y2-.1),end-h3,-r,end,-r);
  return {pts,y,end};
 }
 export function glazing(t,top,id){
- const wide=t.D>5, jet=t.fam, a=jet==='787', mask=jet==='a350';
- const start=({a380:2.25,a350:1.48,'787':1.13,'737':1.42,'777':1.43,a330:1.51,a320:1.45})[jet];
- const length=a?2.35:wide?2.5:1.96, h=wide?.68:.52;
- const y=top(start)+.22;
- const windows=a?['M0 .47L.41 -.27 .32 .55 .01 .8Z','M.45 -.30L1 -.49 .87 .28 .365 .535Z']:
-  ['M0 .6L.25 -.05 .3 .55 .03 .86Z','M.29 -.07L.65 -.19 .63 .41 .34 .54Z','M.69 -.2L.97 -.19 1 .17 .89 .38 .67 .41Z'];
- let s=mask?'<path d="M-.19 .39Q-.03 -.35 .54 -.4Q1.13 -.56 1.12 .63L.94 1.25Q.3 .84 -.12 1.13Z" fill="#121a25"/>':'';
- for(const d of windows){
-  s+='<path d="'+d+'" fill="url(#'+id+'glass)" stroke="#0c1420" stroke-width=".024"/>';
+ const spec=decks[t.fam], [x,y,a,b]=spec.wiper;
+ let s=spec.mask?'<path fill="#0a121d" stroke="#25303b" stroke-width=".04" d="'+spec.mask+'"/>':'';
+ for(const d of spec.panes){
+  s+='<path d="'+d+'" stroke-linejoin="round" stroke="#606c78" stroke-width=".073" fill="#0d1620"/>'+
+  '<path d="'+d+'" stroke-linejoin="round" stroke="#101821" stroke-width=".045" fill="url(#'+id+'glass)"/>'+
+  '<path d="'+d+'" stroke-linejoin="round" stroke="#a3b9cb" stroke-width=".009" fill="none"/>';
  }
- return '<g transform="translate('+start+' '+y+') scale('+length+' '+h+')">'+s+'</g>';
+ return '<g data-layer="flight-deck">'+s+'<path d="M'+x+' '+y+'L'+a+' '+b+'l-.081 -.041" fill="none" stroke="#28333f" stroke-width=".028"/><circle cx="'+x+'" cy="'+y+'" r=".026" fill="#303842"/></g>';
 }
+
+
 export function surface(t,id,ground,top,bot){
  const {D,L,gear:g}=t,r=D/2;
  const grad=(key,cs)=>'<linearGradient id="'+id+key+'" x1="0" y1="0" x2="0" y2="1">'+cs.map(([a,b,c])=>'<stop offset="'+a+'" stop-color="#'+b+'" stop-opacity="'+(c??1)+'"/>').join('')+'</linearGradient>';
@@ -108,9 +143,10 @@ export function surface(t,id,ground,top,bot){
  }
  const u=t.wing.x-.8,v=t.wing.x+t.wing.cr+1.2;
  const fair='<path d="M'+u+' '+r*.76+'Q'+(u+1)+' '+r*.46+' '+(u+3)+' '+r*.45+'L'+v+' '+r*.75+'Q'+v+' '+r*1.0453+' '+(v-5)+' '+r*1.045+'H'+(u+2)+'Z" fill="url(#'+id+'steel)" opacity=".31"/>';
- const nose=path('M1.2 '+top(1.2)+' Q1.61 0 1.2 '+bot(1.2),'#122639',.041,.45);
- for(let i=0;i<6;i++)ports+='<circle cx="'+(2.1+i*.19)+'" cy="'+r*.36+'" r=".038" fill="#243e4d"/>';
+ const seam=({'787':1.06,'737':1.1,'777':1.22,a380:1.39,a350:1.32,a320:1.25,a330:1.01})[t.fam];
+ const nose=path('M'+seam+' '+top(seam)+' Q'+(seam+.05)+' 0 '+(seam+.23)+' '+bot(seam+.23),'#122639',.041,.45);
  const apu='<path d="M'+(L-.47)+' '+top(L-.47)+'L'+L+' '+top(L)+'V'+bot(L)+'L'+(L-.47)+' '+bot(L-.47)+'Z" fill="url(#'+id+'steel)"/>';
  return {defs,seams:seams+nose,antenna,gear,ports:ports+apu,fair}
 }
+
 
