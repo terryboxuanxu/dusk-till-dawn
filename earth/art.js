@@ -15,10 +15,6 @@ const paths={
  search:'M18 10a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0M16 16l5 5',ext:'M5 19 19 5M7 5h12v12',window:'M12 2q7 0 7 7v6q0 7-7 7t-7-7V9q0-7 7-7M12 5q4 0 4 4v6q0 4-4 4t-4-4V9q0-4 4-4',person:'M16 7a4 4 0 1 0-8 0 4 4 0 0 0 8 0M4 21a8 7 0 0 1 16 0',plane:'M2 14v-3l8-2 1-6q1-2 2 0l1 6 8 2v3l-8-1-1 6 2 1v2l-3-1-3 1v-2l2-1-1-6Z'}
 const I=(i,cl='')=>'<svg class="ic '+cl+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
 const logo='<svg viewBox="0 0 48 38" fill="none" stroke-width="2.1" stroke-linecap="round"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#ffce97"/><stop offset="1" stop-color="#ff946c"/></linearGradient></defs><path d="M10 23a14 14 0 0 1 28 0" stroke="url(#d)"/><path stroke="white" d="M2 24q22-5 44 0M9 29q15-2 30 0m-23 5h16"/></svg>'
-const globe=`<div class="world"><svg viewBox="0 0 1200 1200"><defs><filter id="fog"><feGaussianBlur stdDeviation="4"/></filter></defs>
-<path d="M378 479Q540 245 790 392" fill="none" stroke="#5098ed" stroke-width="7" filter="url(#fog)"/><path d="M378 479Q540 245 790 392" fill="none" stroke="#e3f2ff" stroke-width="2"/>
-<g fill="white" class="labels"><path transform="translate(562 340) rotate(-13) scale(1.1)" d="M18 0Q17-2.5 11-2.5H4L-6-15H-10L-5-2.5H-13L-17-7H-19L-17 0-19 7H-17L-13 2.5H-5L-10 15H-6L4 2.5H11Q17 2.5 18 0"/>
-${[[378,479,'JFK','New York'],[790,392,'LHR','London']].map(([x,y,n,c])=>`<g transform="translate(${x},${y})"><circle r="15" fill="#8fcbff44" stroke="#ffffff66"/><circle r="6" fill="white"/><text y="39" text-anchor="middle">${n}</text><text class="city" y="59" text-anchor="middle">${c}</text></g>`).join('')}</g></svg></div>`
 let seed=1023
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
 const stars='<div class="stars">'+Array.from({length:245},()=>{let r=random()*1.6+.3;return '<i style="left:'+random()*100+'%;top:'+random()*100+'%;width:'+r+'px;height:'+r+'px;opacity:'+random()*.65+'"></i>'}).join('')+'</div>'
@@ -29,4 +25,4 @@ function scene(i){
 function planeCloud(i){let s='';for(let j=0;j<6;j++){let d='M-2 94';for(let x=-2;x<132;x+=2)d+='L'+x+' '+(60+j*5+Math.sin(x*.08+j)*3+Math.sin(x*.31+j)*.9+random()*2);s+='<path d="'+d+'V95Z" fill="'+['#252441','#c9e3f7','#0a1430'][i]+'" opacity="'+(.35+j*.11)+'"/>'}return s+'<path d="M-1 73L93 53 106 45 99 59 -1 90Z" fill="'+['#151725','#7992b3','#060a16'][i]+'"/><path d="M0 73 93 53 106 45" fill="none" stroke="#fff5db" opacity=".85"/>'}
 const scenes=[0,1,2].map(scene)
 
-export {I,logo,globe,stars,scenes};
+export {I,logo,stars,scenes};

@@ -4,8 +4,8 @@ Compare sunlight along a route and choose a window seat. The site is a static br
 
 - **Find flights** shows dated carrier and aircraft history. Open Google Flights or the airline to verify schedules, prices and availability.
 - **Explore a flight** compares simulated local departure times. Select a time, inspect the aircraft or click it to enlarge its flight deck and open the manufacturer's drawing.
-- **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. In Cabin, drag to look around. Use Front and Back or focus the canvas and press W/S to move within the selected cabin. Click a window to open its view.
-- **Explore Earth** shows the selected route with lighting at departure. Drag to rotate. 3D loads on demand.
+- **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. In Cabin, drag to look around. Use Front and Back or W/S to walk between classes on a deck. On the A380, use Upper deck and Main deck to change floors. My seat returns to the original selection. Clicking another window selects its adjacent row.
+- **Home globe** supports drag, zoom and double-click to recenter. Clear either airport to hide all route marks. The globe uses illustrative lighting. Flight comparisons use the travel date and local time.
 
 Old `flight/` and `network/` links redirect to `earth/` and keep their `?flight=` route.
 
@@ -23,7 +23,7 @@ The project began with the 2026 #30DayMapChallenge. The current planner uses an 
 
 ## Verification
 
-With Node, Playwright, pngjs and Chrome available, run `node tests/planner.cjs`, `node tests/recovery.cjs`, `node tests/walk.cjs` and `node tests/matrix.cjs`. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. Neither script requires a deployment.
+With Node, Playwright, pngjs and Chrome available, run `node tests/planner.cjs`, `node tests/recovery.cjs`, `node tests/walk.cjs` `node tests/matrix.cjs`, `node tests/poster.cjs` and `node tests/connected.cjs`. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
 
 Created by Terry Boxuan Xu.
 

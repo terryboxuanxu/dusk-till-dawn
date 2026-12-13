@@ -1,16 +1,17 @@
-import {I,logo,globe,stars} from './art.js?v=1';
-import {airports,makeTrip,drawTrip} from './journey.js?v=1';
-import {dateKey,addDays,sunVector} from './solar.js';
+import {orbit} from './orbit.js?v=1';
+import {I,logo,stars} from './art.js?v=2';
+import {airports,makeTrip} from './journey.js?v=1';
+import {addDays} from './solar.js';
 import {AIRCRAFT,CABIN} from './layout.js?v=1';
 import {AIRLINES} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=5';
 import {sheets} from './sources.js?v=1';
 import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=2';
 import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=2';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=2';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=3';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
-root.innerHTML='<link rel="stylesheet" href="./planner.css?v=3"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
+root.innerHTML='<link rel="stylesheet" href="./planner.css?v=4"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
 let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='';
@@ -46,6 +47,8 @@ function popup(name,content,button='Done'){
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
 }
+const attachEarth=orbit();
+const localDay=code=>code?today(code):new Date().toISOString().slice(0,10);
 function render(){
   app.className=s.page==='flight'?'detail':s.page;
   const home=s.page==='search',flight=s.page==='flight';
@@ -59,13 +62,13 @@ function render(){
     const stat=punctual(l,o.k,+instantInfo(l,l.departure).slice(0,2));
     page=flight?detail(s,x,o,v,stat):results(s,items,choices(x.trip.legs[0]));
   }else page=search(s);
-  const atlantic=s.codes.join('-')==='JFK-LHR';
-  app.innerHTML=stars+(flight?'':atlantic?globe:'<div class="world"></div>')+`<header>
+  app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
   <nav><button class="${s.find?'on':''}" data-a="find">${I('search')} Find flights</button><button class="${s.find?'':'on'}" data-a="explore">${I('window')} Explore a flight</button></nav>
   <div class="row">${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
-  <main>${page}</main><footer><button data-a="globe" class="blue">${I('pin')} Explore Earth</button>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
-  if(!flight&&!atlantic)earthPoster();
+  <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
+  if(!flight)attachEarth(app,s.codes);
+  if(home)$('[data-a="results"]').disabled=!isRoute(s.codes);
   document.title=(home?'Dusk Till Dawn':s.codes.join(' → ')+' · Dusk Till Dawn')+' · '+(s.find?'Find flights':'Explore a flight');
 }
 async function go(page,push=true){
@@ -87,19 +90,21 @@ async function init(){
   app.removeAttribute('aria-busy');if(dialog.open)dialog.close();
   if(seatPage?.open_){seatPage.close();history.replaceState(null,'',url)}
   let prefs={};try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
-  const get=k=>p.get(k)??prefs[k],requested=String(get('flight')||'JFK-LHR').toUpperCase().split('-');
-  if(!isRoute(requested)&&requested.length<=3)await catalogue();
+  const get=k=>p.get(k)??prefs[k],requested=String(get('flight')??'-').toUpperCase().split('-');
+  if(requested.length<=3&&requested.some(k=>k&&!Object.hasOwn(airports,k)))await catalogue();
   if(id!==rev)return;
-  const ok=isRoute(requested),codes=ok?requested:['JFK','LHR'];
-  const date=validDate(get('date'))?get('date'):addDays(today(codes[0]),28);
+  const ok=isRoute(requested);
+  const draft=requested.length===2&&requested.includes('')&&requested.every(k=>!k||(/^[A-Z]{3}$/.test(k)&&Object.hasOwn(airports,k)));
+  const codes=ok||draft?requested:['',''];
+  const date=validDate(get('date'))?get('date'):addDays(localDay(codes[0]),28);
   let weights=String(get('weights')||'25,65,10').split(',').map(n=>clamp(n,0,100));
   if(weights.length!==3||!weights[0]&&!weights[1])weights=[25,65,10];
   const page=ok&&p.has('flight')?(savedSeat||url.hash==='#earth'&&!p.has('mode')?'flight':allowed(['flight','results','earth','search'],url.hash.slice(1),'flight')):'search';
   s={codes,find:get('mode')==='find'&&page!=='flight',date,weights,round:validDate(get('return'))&&get('return')>=date,ret:validDate(get('return'))&&get('return')>=date?get('return'):addDays(date,7),
     time:validTime(get('time'))?get('time'):'07:00',pref:allowed(['sunrise','city','sleep'],get('pref'),'sunrise'),sort:allowed(['best','earliest','sleep'],get('sort'),'best'),
     pax:clamp(get('pax'),1,9),cabin:get('cabin')==='J'?'J':'Y',leg:clamp(get('leg'),0,codes.length-2),
-    airline:p.get('airline'),type:p.get('type'),side:allowed(['left','right'],get('side'),null),warn:ok?'':'Route unavailable. Choose two different airports.'};
-  if(!departure(s,s.time)){s.time='07:00';s.warn='That local time does not exist. Choose another departure.'}
+    airline:p.get('airline'),type:p.get('type'),side:allowed(['left','right'],get('side'),null),warn:ok||draft?'':'Route unavailable. Choose two different airports.'};
+  if(s.codes[0]&&!departure(s,s.time)){s.time='07:00';s.warn='That local time does not exist. Choose another departure.'}
   await go(['earth','search'].includes(page)?'search':page,false);
   if(s.page==='flight'&&!savedSeat&&p.get('inspect')==='cockpit')nose();
   if(ok&&savedSeat&&s.page==='flight')await openSeat(allowed(['window','cabin'],p.get('view'),'aircraft'),savedSeat);
@@ -110,7 +115,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=32');
+      const {seatPage:factory}=await import('./seat.js?v=33');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
@@ -136,7 +141,7 @@ function leaveSeat(){
 function dateBox(){
   popup('Trip details',`<form id="dates">
     <label>Trip<select name="trip"><option value="one">One way</option><option value="round" ${s.round?'selected':''}>Round trip</option></select></label>
-    <label>Departure<input type="date" name="date" value="${s.date}" min="${s.find?today(s.codes[0]):'2000-01-01'}" max="2099-12-31" required></label>
+    <label>Departure<input type="date" name="date" value="${s.date}" min="${s.find?localDay(s.codes[0]):'2000-01-01'}" max="2099-12-31" required></label>
     <label id="rt" ${s.round?'':'hidden'}>Return<input type="date" name="ret" value="${s.ret}" min="${s.date}" max="2099-12-31" ${s.round?'required':'disabled'}></label>
     <label>Travelers<input type="number" min="1" max="9" name="pax" value="${s.pax}" required></label>
     <label>Cabin<select name="cabin"><option value="Y">Economy</option><option value="J" ${s.cabin==='J'?'selected':''}>Business</option></select></label>
@@ -152,7 +157,7 @@ function dateBox(){
   };
   f.onsubmit=e=>{
     e.preventDefault();Object.assign(s,{date:el.date.value,ret:el.ret.value,round:el.trip.value==='round',pax:+el.pax.value,cabin:el.cabin.value});
-    reset();if(!departure(s,s.time))s.time='07:00';
+    reset();if(s.codes[0]&&!departure(s,s.time))s.time='07:00';
     dialog.close();refresh();
   };
 }
@@ -220,6 +225,11 @@ function nose(){
   },{once:true});
 }
 function refresh(){save();render();update()}
+root.addEventListener('keydown',e=>{
+  if(e.target.dataset.a==='airport'&&['Delete','Backspace'].includes(e.key)){
+    e.preventDefault();e.target.nextElementSibling?.click();
+  }
+});
 root.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;
   const {a,i,v:val}=b.dataset;
@@ -235,7 +245,10 @@ root.addEventListener('click',async e=>{
     catch{popup('Share this trip',`<input aria-label="Trip link" readonly value="${esc(location.href)}">`);$('dialog input').select()}
     return;
   }
-  if(a==='globe')return exploreEarth();
+  if(a==='clear'){
+    reset();s.codes=+i?[s.codes[0],'']:['',s.codes.at(-1)];
+    refresh();$('[data-a="airport"][data-i="'+(+i?1:0)+'"]').focus({preventScroll:true});return;
+  }
   if(a==='airport')return airport(+i);
   if(a==='weights')return weights();
   if(a==='dates')return dateBox();
@@ -245,11 +258,12 @@ root.addEventListener('click',async e=>{
   if(['aircraft','cabin','window'].includes(a))return openSeat(a);
   if(['find','explore','home'].includes(a)){
     if(a!=='home')s.find=a==='find';
-    if(s.find&&s.date<today(s.codes[0])){s.date=today(s.codes[0]);s.ret=addDays(s.date,7)}
+    if(s.find&&s.date<localDay(s.codes[0])){s.date=localDay(s.codes[0]);s.ret=addDays(s.date,7)}
     return go('search');
   }
   if(a==='results'){
-    if(s.find&&s.date<today(s.codes[0])){dateBox();return}
+    if(!isRoute(s.codes))return;
+    if(s.find&&s.date<localDay(s.codes[0])){dateBox();return}
     return go('results');
   }
   if(a==='choose'){reset();s.time=val;return go('flight')}
@@ -264,7 +278,7 @@ root.addEventListener('click',async e=>{
   if(a==='side')s.side=v.side==='left'?'right':'left';
   if(a==='leg'){reset();s.leg=+i}
   if(a==='selectModel'){s.type=val;s.side=null;dialog.close()}
-  if(!departure(s,s.time))s.time='07:00';
+  if(s.codes[0]&&!departure(s,s.time))s.time='07:00';
   refresh();
 });
 dialog.addEventListener('click',e=>{if(e.target===dialog&&e.target!==root.activeElement)dialog.close()});
@@ -272,60 +286,3 @@ window.addEventListener('popstate',init);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&seatPage?.open_&&!seatPage.back())leaveSeat()});
 window.addEventListener('resize',()=>seatPage?.resize());
 queueMicrotask(init);
-
-
-
-// Keep one GPU context. The Atlantic poster costs no 3D work on initial load.
-const earth=document.createElement('div'),surface=document.createElement('canvas'),overlay=document.createElement('canvas');
-earth.className='earth';earth.append(surface,overlay);
-let globeTask,redraw=()=>{};
-const resize=new ResizeObserver(()=>redraw());
-resize.observe(earth);
-async function showEarth(parent,interactive){
-  parent.append(earth);
-  const trip=makeTrip(s.codes,departure(s,s.time));
-  const sun=sunVector(new Date(trip.departure));
-  const center=trip.mid;
-  let lon=center.lon,lat=center.lat,zoom=interactive?Math.min(1.5,Math.max(.39,4850/trip.km)):.43;
-  globeTask??=import('./earth.js?v=seam2').then(mod=>mod.earthView(surface)).catch(()=>null);
-  const render=await globeTask;
-  if(!parent.isConnected||earth.parentNode!==parent)return;
-  if(!render){
-    parent.innerHTML='<p role="status">Earth needs hardware acceleration. You can still compare flights and seats.</p>';return;
-  }
-  let last=0,req=0;
-  const paint=()=>{
-    if(!parent.isConnected||earth.parentNode!==parent||interactive&&!dialog.open)return;
-    const w=surface.clientWidth,h=surface.clientHeight;
-    if(!w||!h)return;
-    const ratio=Math.min(devicePixelRatio,1.5);
-    overlay.width=w*ratio;overlay.height=h*ratio;
-    render(1,lon,lat,zoom,sun,'World');
-    const ctx=overlay.getContext('2d');ctx.scale(ratio,ratio);
-    drawTrip(ctx,render.view,trip,trip.departure);
-  };
-  redraw=()=>{cancelAnimationFrame(req);req=requestAnimationFrame(paint)};
-  paint();[420,1450,3100].forEach(t=>setTimeout(paint,t));
-  if(!interactive)return;
-  const scale=n=>{zoom=Math.min(4,Math.max(.27,zoom*n));redraw()};
-  $('#closer').onclick=()=>scale(1.3);$('#farther').onclick=()=>scale(.77);
-  earth.onpointerdown=e=>{last=[e.clientX,e.clientY];earth.setPointerCapture(e.pointerId)};
-  earth.onpointermove=e=>{
-    if(!last)return;
-    const k=54/render.view.radius;
-    lon=(lon-(e.clientX-last[0])*k+540)%360-180;lat=Math.max(-89,Math.min(89,lat+(e.clientY-last[1])*k));
-    last=[e.clientX,e.clientY];redraw();
-  };
-  earth.onpointercancel=earth.onpointerup=()=>last=0;
-  earth.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.15:.87)};
-}
-function earthPoster(){
-  const parent=$('.world');parent.classList.add('live');
-  showEarth(parent,false);
-}
-function exploreEarth(){
-  popup(s.codes.join(' → '),`<div class="globeview">Loading Earth…</div><div class="between"><small>${s.date} · ${s.time} at ${s.codes[0]} · Simulation</small><div class="row"><button id="farther" aria-label="Zoom out" class="circle">−</button><button id="closer" aria-label="Zoom in" class="circle">+</button></div></div>`,'');
-  dialog.classList.add('fullscreen');
-  showEarth($('.globeview'),true);
-}
-dialog.addEventListener('close',()=>{dialog.onkeydown=null;if(dialog.classList.contains('fullscreen')&&$('.world.live'))earthPoster()});
