@@ -21,3 +21,42 @@ Manufacturer planning publications consulted 2026-12-13. These are references fo
 |A388|[Airbus §2-2-0 · A380](https://mediaassets.airbus.com/pm_38_947_947448-2ahmdopq8d.pdf?fileName=airbus-commercial-aircraft-ac-a380-dec-2026.pdf#page=34)|34|
 
 A330 remains the legacy code for the -300 example. A339 is the -900. The 737-800 uses the winglet drawing. The A321neo uses the standard doors, not ACF. Reference sections distinguish horizontal overall length from body stations and attitude-dependent dimensions. All distances in frames.js are metres.
+
+## Airport and flight data · snapshot 2026-12-13
+
+- [OurAirports](https://ourairports.com/data/) airports.csv, public domain. Only scheduled-service airports matched to IATA codes and time zones are included in the expanded search. City and position are from this catalogue, falling back to airportsdata for city. Original featured points are retained.
+- [airportsdata by Mike Borsetti and contributors](https://github.com/mborsetti/airportsdata), airportsdata/airports.csv for time zones and cross-checks. MIT license below.
+- US DOT Bureau of Transportation Statistics, TranStats [international segments](https://www.transtats.bts.gov/DL_SelectFields.aspx?QO_fu146_anzr=Nv4+Pn44vr45&gnoyr_VQ=FJE) and [domestic segments](https://www.transtats.bts.gov/DL_SelectFields.aspx?QO_fu146_anzr=Nv4+Pn44vr45&gnoyr_VQ=GEE). US government public data. Download all months for the same year with DEPARTURES_PERFORMED, PASSENGERS, UNIQUE_CARRIER, CARRIER, ORIGIN, DEST, AIRCRAFT_TYPE, AIRCRAFT_CONFIG, YEAR, MONTH and CLASS. Run python earth/Scripts/equipment.py FJE.zip GEE.zip. Scheduled passenger service (class F), passenger configuration, latest six reported months. Ranked by performed departures. The denominator includes unsupported and ambiguous [equipment codes](https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVePeNSg_glcR) including combined 777-300 variants. Only supported matches are shown. Aircraft histories cannot establish a future assignment.
+- [BTS on-time reporting carriers](https://www.transtats.bts.gov/PREZIP/), US government public data, On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2026_8.zip and _9.zip. Run python earth/Scripts/traffic.py ourairports.csv airportsdata.csv august.zip september.zip. Arrival delay under 15 min among records with ArrDel15, at least 20 known arrivals per operator, direction and local six-hour scheduled departure window. Cancellations reported separately. No individual flight or passenger records are republished.
+- Legacy operator suggestions from Wikipedia airport articles, December 2026 (factual compilation; [Wikipedia terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)). Treat as indicative, never as inventory. Legacy FlightsFrom directory is not used for search or as proof of bookable service.
+
+## Earth
+
+[Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/) (November 2004) and [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) (2016), NASA Earth Observatory. US government imagery. Terrain from NASA-hosted GEBCO_08 elevation. Cloud and ocean textures adapted from [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), including a reprojected, colour-adjusted Atlantic poster. [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017), 2016 vintage, CC BY 4.0. Buildings © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Three.js (MIT), SunCalc (BSD-2-Clause).
+
+## airportsdata license
+
+The MIT License (MIT)
+
+Copyright (c) 2020- Mike Borsetti <mike@borsetti.com>
+
+This project includes data from https://github.com/mwgg/Airports Copyright
+(c) 2014 mwgg
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
