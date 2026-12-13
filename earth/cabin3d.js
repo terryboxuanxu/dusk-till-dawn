@@ -444,7 +444,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     cfg.aisleZ = gz.slice(1).map((g, i) => (gz[i].b + g.a) / 2);
 
     // ----- sidewalls with real window openings and moulded reveals -----
-    const p = S.pitchW, sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
+    const p = o.pitchW || S.pitchW, sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
     const xs = []; for (let x = x0 + .75 + p / 2; x + p / 2 < x1 - .35; x += p) xs.push(x);
     const xa = xs[0] - p / 2, xb = xs[xs.length - 1] + p / 2, wallParts = [], ec = !!F.ec;
     const D = S.depth, Wsh = 2 * (F.a + .06), Hsh = 2 * (F.b + .035) + .02;
@@ -458,7 +458,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       const at = xs.map(x => T(x, 0, 0));
       inst(bay.geo, mats.wall, at); inst(rv.geo, mats.reveal, at);
       const pane = inst(paneGeo(rv, F, σ, 1.012, -.002, Q.th), mats.pane[σ > 0 ? 0 : 1], at, {cast: false, receive: false});
-      pane.userData.info = xs.map((x, i) => ({side: σ > 0 ? 'left' : 'right', x, i, row: Math.max(rows[0], Math.min(rows[1], rows[0] + Math.round((x - .25) / P)))}));
+      pane.userData.info = xs.map((x, i) => ({side: σ > 0 ? 'left' : 'right', x, i, row: Math.max(rows[0], Math.min(rows[1], rows[0] + Math.round((x + .1) / P)))}));
       pane.userData.tint = xs.map((x, i) => ec ? (hash(i * 3.1 + σ * 17) < .16 ? 4 : hash(i * 5.7 + σ * 3) < .2 ? 2 : 0) : 0);
       panes.push(pane);
       inst(paneGeo(rv, F, σ, 1.1, D * .26, Q.th), mats.glass, at, {cast: false, receive: false});
@@ -680,19 +680,35 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
   // look from the aisle next to the chosen row, toward its window, and open that window's shade
   function focus(row, side, smooth = true) {
     if (!cfg) return;
-    cfg.side = side;
+    cfg.side = side; cfg.position=row; anim=null;
     const r = row - cfg.rows[0], x = r * cfg.P;
     const pane = panes.find(p => p.userData.info[0]?.side === side);
     if (pane) { let best = 0; pane.userData.info.forEach((inf, i) => { if (Math.abs(inf.x - (x - .1)) < Math.abs(pane.userData.info[best].x - (x - .1))) best = i; }); openWin = {side, i: best}; }
     applyShades(); applyView();
     cfg.focusX = x; aimSun();
     const az = side === 'left' ? Math.max(...cfg.aisleZ) : Math.min(...cfg.aisleZ);
-    const target = V(x + (cfg.P > 1.2 ? .7 : .9), 1.42, az);
+    const target = V(Math.min(cfg.x1-.4,x + (cfg.P > 1.2 ? .7 : .86)), 1.42, az);
+    smooth=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (smooth && base.lengthSq()) anim = {from: base.clone(), to: target, yaw0: yaw, yaw1: side === 'left' ? Math.PI - .35 : .35, t: 0};
     else { base.copy(target); yaw = side === 'left' ? Math.PI - .35 : .35; }
     pitch = -.16; dirty = true;
   }
 
+  function walk(step=0,face=0) {
+    if (!cfg) return;
+    const row=Math.max(cfg.rows[0],Math.min(cfg.rows[1],(cfg.position??cfg.rows[0])+step));
+    cfg.position=row;
+    const az=cfg.side==='left'?Math.max(...cfg.aisleZ):Math.min(...cfg.aisleZ);
+    const x=(row-cfg.rows[0])*cfg.P;
+    const to=V(Math.max(cfg.x0+.4,Math.min(cfg.x1-.4,x+.18)),1.56,az);
+    const end=face?face*Math.PI/2:step?Math.sign(-step)*Math.PI/2:yaw;
+    const fromYaw=end-Math.atan2(Math.sin(end-yaw),Math.cos(end-yaw));
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      anim=null;base.copy(to);yaw=end;
+    }else anim={from:base.clone(),to,yaw0:fromYaw,yaw1:end,t:0};
+    cfg.focusX=x;aimSun();pitch=-.10;dirty=true;
+    return row;
+  }
   // ---------- input: drag to look around, hover and click windows ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let drag = null, moved = 0;
@@ -709,7 +725,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     if (p) { const h = hi[panes.indexOf(p.mesh)]; h.matrix.makeTranslation(p.x, 0, 0); h.visible = true; }
     canvas.style.cursor = p ? 'pointer' : 'grab'; onHover?.(p ? {side: p.side, x: p.x, row: p.row} : null); dirty = true;
   };
-  canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { anim=null;drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
@@ -720,16 +736,20 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const was = drag; drag = null;
     if (was && moved < 6) { const p = pick(e); if (p) onWindow?.({side: p.side, x: p.x, row: p.row}); }
   });
+  canvas.addEventListener('pointercancel',()=>{drag=null;setHover(null)});
   canvas.addEventListener('pointerleave', () => setHover(null));
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 72 : 62; camera.updateProjectionMatrix(); dirty = true;
   }
-  function loop() {
+  let previous=0;
+  const debugStats=new URLSearchParams(location.search).get('debug')==='1';
+  function loop(now=performance.now()) {
+    const dt=Math.min(64,now-previous);previous=now;
     raf = requestAnimationFrame(loop);
     if (anim) {
-      anim.t = Math.min(1, anim.t + .045); const k = anim.t * anim.t * (3 - 2 * anim.t);
+      anim.t = Math.min(1, anim.t + dt/360); const k = anim.t * anim.t * (3 - 2 * anim.t);
       base.lerpVectors(anim.from, anim.to, k); yaw = anim.yaw0 + (anim.yaw1 - anim.yaw0) * k; dirty = true;
       if (anim.t >= 1) anim = null;
     }
@@ -739,9 +759,14 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     camera.position.copy(base);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     renderer.render(scene, camera);
+    if (debugStats) {
+      canvas.dataset.triangles=renderer.info.render.triangles;
+      canvas.dataset.calls=renderer.info.render.calls;
+    }
   }
   return {
-    build, focus, setViewCanvas, setLight, resize,
+    build, focus, walk, setViewCanvas, setLight, resize,
+
     setWindow({shade, tint} = {}) { if (shade !== undefined) winState.shade = shade; if (tint !== undefined) winState.tint = tint; applyShades(); applyView(); },
     redraw() { if (viewTex) viewTex.needsUpdate = true; dirty = true; },
     start() { resize(); cancelAnimationFrame(raf); loop(); },

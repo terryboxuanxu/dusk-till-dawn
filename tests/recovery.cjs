@@ -20,7 +20,7 @@ let server=http.createServer((req,res)=>{
  await p.goto(base+'?flight=JFK-LHR#earth')
  await p.waitForSelector('#loading',{state:'hidden'})
  let res=await p.evaluate(async()=>{
- let r=await import('./route.js?v=metal1'),s=await import('./seat.js?v=28'),trip=r.makeTrip(['JFK','LHR'],Date.UTC(2027,0,10,12)),sun=r.sunSamples(trip),seat=r.windowSeat(trip,sun)
+ let r=await import('./journey.js?v=1'),s=await import('./seat.js?v=31'),trip=r.makeTrip(['JFK','LHR'],Date.UTC(2027,0,10,12)),sun=r.sunSamples(trip),seat=r.windowSeat(trip,sun)
  let el=document.createElement('div');el.id='test';el.hidden=true
  let pg=s.seatPage(el,{fmtDur:x=>x+'m',onClose:()=>{}})
  let src=0x20261213,rand=()=>{src=(1664525*src+1013904223)>>>0;return src/4294967296}
@@ -36,7 +36,8 @@ let server=http.createServer((req,res)=>{
  }
  let ids=Object.keys(r.airports),missing=[]
  let {operatorsFor}=await import('./airlines.js?v=5')
- for(let a of ids)for(let b of ids)if(r.hasNonstop(a,b)&&!operatorsFor(a,b).length)missing.push(a+'-'+b)
+ const legacy=await import('./route.js?v=metal1')
+ for(let a of ids)for(let b of ids)if(legacy.hasNonstop(a,b)&&!operatorsFor(a,b).length)missing.push(a+'-'+b)
  return {stats,missing,locations:s.cityViews(trip),time:trip.departure}
  })
  

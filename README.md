@@ -1,12 +1,11 @@
 # Dusk Till Dawn
 
-An interactive atlas for long-haul travellers: sunlight and city lights across the planet, the world's busiest airports, and flights with one-stop comparisons.
+Compare sunlight along a route and choose a window seat. The site is a static browser app hosted on GitHub Pages.
 
-Everything happens on one page, `earth/`:
-
-- Day and night on a rotating globe, with world clocks
-- The 50 busiest airports as points
-- A trip: pick two airports, compare nonstop and one-stop options, watch the flight on the same clock, see which window catches the sunrise, and print a trip card
+- **Find flights** shows dated carrier and aircraft history. Open Google Flights or the airline to verify schedules, prices and availability.
+- **Explore a flight** compares simulated local departure times. Select a time, inspect the aircraft or click it to enlarge its flight deck and open the manufacturer's drawing.
+- **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. In Cabin, drag to look around. Use Front and Back or focus the canvas and press W/S to move within the selected cabin. Click a window to open its view.
+- **Explore Earth** shows the selected route with lighting at departure. Drag to rotate. 3D loads on demand.
 
 Old `flight/` and `network/` links redirect to `earth/` and keep their `?flight=` route.
 
@@ -18,31 +17,13 @@ python -m http.server 8000
 
 then open http://localhost:8000/.
 
-## Origins
+## Data and scope
 
-The project grew out of the 2026 #30DayMapChallenge. Each feature notes the challenge theme it came from:
+The project began with the 2026 #30DayMapChallenge. The current planner uses an expanded scheduled-service airport directory, BTS historical data, and a separate simulation model. See [credits, licenses and data regeneration](CREDITS.md). No availability API or affiliate links are included. Departures and arrivals in Explore are illustrative. Real routings, seats and aircraft vary.
 
-| Day | Theme | Where it lives |
-|---|---|---|
-| 01 | Points | The 50 busiest airports on the globe; hover for a name, tap for a card (`earth/airports.js`) |
-| 02 | Lines | Great-circle flight paths, lit behind the aircraft |
-| 05 | Senses: Sight | Seat page: the airlines that actually fly each leg (Wikipedia airport pages), their aircraft types that have the range, side views drawn to scale in each airline's livery, a 3D cabin you can look around, and window seats whose windows open onto the view outside (real sun and moon, Sentinel-2 10 m imagery near the aircraft, the city side on takeoff and landing) |
-| 12 | Power | “What if this hub closed?” on each airport card, within this directory |
-| 13 | Interactions | Airport → trip → options → timeline → clock, all on one screen |
-| 17 | Light & dark | One rotating globe with world clocks |
-| 18 | NULL | Every empty state explains why: no fare, not in directory, no sunrise, zero impact, load failure |
-| 24 | Network | Nonstop and one-stop options in the trip panel |
-| 25 | Is this a map? | Boarding-pass timeline: the trip in absolute time, coloured by the sky outside |
-| 28 | Senses: Feeling | Body clock vs destination clock, with your usual sleep hours |
-| 30 | Pen & paper | Printable trip card with a route sketch and space for notes |
+## Verification
 
-Early static maps (Days 1–7) remain in the original challenge repository.
-
-## Data
-
-- Airports: the 50 busiest airports by total 2025 passengers (`flight/airport-catalog.js`).
-- Imagery: NASA Blue Marble (2004) and Black Marble (2016). See `earth/README.md`.
-- Direct routes: a November 2026 public route snapshot (`flight/nonstop.js`).
+With Node, Playwright, pngjs and Chrome available, run `node tests/planner.cjs`, `node tests/recovery.cjs`, `node tests/walk.cjs` and `node tests/matrix.cjs`. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. Neither script requires a deployment.
 
 Created by Terry Boxuan Xu.
 
