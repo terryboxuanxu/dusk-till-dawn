@@ -1,3 +1,5 @@
+import {calibrate, brow, glazing, surface, measures} from './frames.js?v=1';
+export {measures};
 // Side views of each aircraft type, drawn to scale from published dimensions, in a simplified version of the airline's livery.
 // Units are metres; x runs from the nose (0) to the tail, y down from the fuselage centreline.
 import {LIVERIES, EMBLEMS} from './liveries.js?v=1';
@@ -54,6 +56,7 @@ const TYPES = {
     win: {p: .533, w: .26, h: .36, f: .64, f2: .27}, door: [.5, .79], door2: [.13, .38]}
 };
 // Nose and tail shapes by family: nose length and tip height, curve exponents, tail cone and upsweep lengths (in fuselage heights).
+calibrate(TYPES);
 const FAM = {
   '737': {nose: 1.4, tip: .22, k1: .55, c2: .2, k2: .55, c3: .3, cone: 2.4, up: 3.3, ty: -.36, th: .14, fil: [.5, .3], fair: .05, cock: [[.9, .33], [1.32, .17], [2.85, .12], [2.75, .31]], frames: [1.7, 2.3]},
   a320: {nose: 1.3, tip: .18, k1: .62, c2: .3, k2: .6, c3: .35, cone: 2.5, up: 3.4, ty: -.3, th: .16, fil: [.3, .22], fair: .05, cock: [[1.05, .32], [1.45, .17], [3.0, .13], [3.15, .22], [2.85, .31]], frames: [2.0, 2.55]},
@@ -86,11 +89,11 @@ function smooth(pts, closed = true) {
 
 function geometry(k) {
   const t = TYPES[k], F = FAM[t.fam], r = t.D / 2, L = t.L, D = t.D;
-  const ln = F.nose * D, yt = F.tip * r, xc = L - F.cone * D, xu = L - F.up * D, yT = F.ty * r, hT = F.th * r, lb = ln * .9;
+  const nose = brow(t.fam,r), ln = nose.end, yt = nose.y, xc = L - F.cone * D, xu = L - F.up * D, yT = F.ty * r, hT = F.th * r, lb = ln * .9;
   // curves as cubic Béziers, looked up by x
   const bez = (p0, p1, p2, p3) => { const pts = []; for (let i = 0; i <= 80; i++) { const u = i / 80, v = 1 - u; pts.push([v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0], v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1]]); } return pts; };
   const at = (pts, x) => { let i = 1; while (i < pts.length - 1 && pts[i][0] < x) i++; const a = pts[i - 1], b = pts[i]; return lerp(a[1], b[1], Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0] || 1)))); };
-  const noseT = bez([0, yt], [0, yt - (r + yt) * F.k1], [ln * F.c2, -r], [ln, -r]);
+  const noseT = nose.pts;
   const noseB = bez([0, yt], [0, yt + (r - yt) * F.k2], [lb * F.c3, r], [lb, r]);
   const tailT = bez([xc, -r], [lerp(xc, L, .45), -r], [lerp(xc, L, .8), yT - hT + (r + yT) * .08], [L, yT - hT]);
   const tailB = bez([xu, r], [lerp(xu, L, .3), r], [lerp(xu, L, .7), yT + hT + (r - yT) * .22], [L, yT + hT]);
@@ -118,9 +121,9 @@ function geometry(k) {
   };
   const ground = r + t.g, tipY = ground - t.H;
   // fin: root on the tail cone, tip at the overall height
-  const fn = t.fin, xTE0 = L - fn.te, xLE0 = xTE0 - fn.cr;
+  const fn = t.fin, xTE0 = L - fn.te, xLE0 = t.root;
   const P0 = [xLE0, top(xLE0)], P1 = [xTE0, top(xTE0)];
-  const P2 = [xLE0 + (P0[1] - tipY) * Math.tan(fn.le * Math.PI / 180), tipY], P3 = [P2[0] + fn.ct, tipY];
+  const P2 = [t.lead, tipY], P3 = [t.end, tipY];
   const FIN = (u, v) => { const a = [lerp(P2[0], P0[0], v), lerp(P2[1], P0[1], v)], b = [lerp(P3[0], P1[0], v), lerp(P3[1], P1[1], v)]; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; };
   const fx = xLE0 - F.fil[0] * fn.cr, Q = [lerp(P0[0], P2[0], F.fil[1]), lerp(P0[1], P2[1], F.fil[1])];
   const fin = `M${r2(fx)} ${r2(top(fx) + .5)}L${r2(fx)} ${r2(top(fx))}Q${r2(P0[0])} ${r2(P0[1])} ${r2(Q[0])} ${r2(Q[1])}L${r2(P2[0] - .15)} ${r2(P2[1] + .35)}Q${r2(P2[0])} ${r2(P2[1])} ${r2(P2[0] + .5)} ${r2(P2[1])}L${r2(P3[0])} ${r2(P3[1])}L${r2(P1[0])} ${r2(P1[1] + .6)}Z`;
@@ -142,13 +145,18 @@ function engine(e, x0, cy, liv, id, n) {
   if (e.chev) { const pts = []; const k = 9; for (let i = 0; i <= k; i++) { const y = cy - .38 * d + i * .76 * d / k; pts.push([ex + (i % 2 ? .22 : 0), y]); } chev = `<polygon points="${P([[ex - .05, cy - .38 * d], ...pts, [ex - .05, cy + .38 * d]])}" fill="${liv.eng}"/>`; }
   const lip = `M${r2(x0)} ${r2(cy - .43 * d)}C${r2(x0 + .05 * len)} ${r2(cy - .5 * d)} ${r2(x0 + .1 * len)} ${r2(cy - .5 * d)} ${r2(x0 + .12 * len)} ${r2(cy - .5 * d)}L${r2(x0 + .12 * len)} ${r2(cy + .5 * d * flat)}C${r2(x0 + .08 * len)} ${r2(cy + .5 * d * flat)} ${r2(x0 + .04 * len)} ${r2(cy + .48 * d * flat)} ${r2(x0)} ${r2(cy + .41 * d * flat)}Z`;
   const art = (liv.engArt || []).map(a => text({...a, x: x0 + a.x * len, y: cy + (a.f - .5) * d, size: a.s * d}, true)).join('');
-  return `<path d="${core}" fill="url(#${id}m)"/><path d="${plug}" fill="#4a5057"/>
+  return `<path d="${core}" fill="url(#${id}m)"/><path d="${plug}" fill="#41464b"/>
+  <path d="M${ex} ${cy-.29*d} L${cx1} ${cy-.21*d}V${cy+.21*d}L${ex} ${cy+.29*d}Z" fill="url(#${id}steel)"/>
   <path d="${cowl}" fill="${liv.eng}"/>${chev}<clipPath id="${id}c${n}"><path d="${cowl}"/></clipPath><g clip-path="url(#${id}c${n})">${art}<path d="${lip}" fill="url(#${id}m)"/>
+  <path d="M${x0+.25*len} ${cy-.5*d}q-.17 ${d*.55} 0 ${d}M${x0+.48*len} ${cy-.5*d}v${d}M${x0} ${cy+.18*d}h${len}" stroke="#263c53" stroke-opacity=".52" stroke-width=".03" fill="none"/>
   <rect x="${r2(x0 - 1)}" y="${r2(cy - .55 * d)}" width="${r2(len + 2)}" height="${r2(1.1 * d)}" fill="url(#${id}cyl)"/>
+  <path d="M${x0+.12*len} ${cy-.52*d}V${cy+.49*d}M${x0+.5*len} ${cy-.43*d}l-.15 ${d*.9}" stroke="#3b4349" stroke-width=".035"/>
+  <path d="M${x0+.1*len} ${cy-.32*d}h${len*.41}" stroke="#fff" stroke-width=".047" opacity=".63"/>
   <path d="M${r2(x0 + .55 * len)} ${r2(cy - .5 * d)}V${r2(cy + .5 * d)}" stroke="rgba(0,0,0,.18)" stroke-width=".04"/></g>`;
 }
 function wheel(x, y, rw) {
-  return `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(rw)}" fill="#1c1e22"/><circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(rw * .56)}" fill="#8f969e"/><circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(rw * .22)}" fill="#5a6067"/>`;
+  const bolts = Array.from({length:8},(_,i)=>`<circle cx=".33" r=".047" transform="rotate(${i*45})" fill="#2d3845"/>`).join('');
+  return `<g transform="translate(${x} ${y}) scale(${rw})"><circle r="1" fill="#0c1014"/><circle r=".86" fill="#22272c" stroke="#39424b" stroke-width=".05"/><circle r=".64" fill="#161b23"/><circle r=".5" fill="#626e78" stroke="#b4bac1" stroke-width=".065"/><circle r=".20" fill="#29303a" stroke="#c9cdd3" stroke-width=".06"/>${bolts}</g>`;
 }
 function text(a, raw) {
   const fam = FONT[a.font || 'sans'], len = a.len ? ` textLength="${r2(a.len)}" lengthAdjust="spacingAndGlyphs"` : '';
@@ -160,10 +168,17 @@ function emblem(name, c, x, y, s, c2) {
   return `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s * 100) / 100})">${e(c, c2)}</g>`;
 }
 
+let serial=0;
+export function windowStations(k) {
+  const t=TYPES[k], a=[];
+  for(let x=t.doors[0]+1.25; x<=t.doors.at(-1)-1; x+=t.win.p)
+    if(!t.doors.some(d=>Math.abs(d-x)<(t.D<5?.86:1.07)/2+.32)) a.push(r2(x));
+  return a;
+}
 export function profileSVG(k, code, name) {
   const G = geometry(k), {t, F, r, L, D, B, ground, tipY, FIN} = G;
   const liv = {body: '#f4f5f7', eng: '#e3e6ea', wing: '#c9ced4', ...(LIVERIES[code] || {titles: [{t: (name || '').toUpperCase(), c: '#2c3440', s: .2, len: .3}], tail: {bg: '#5b6470'}})};
-  const id = 'pf' + k + (code || '');
+  const id = 'pf' + k + (code || '') + (++serial);
   const dark = lum(liv.body) < .45;
   // fuselage paint
   const fus = [];
@@ -188,18 +203,16 @@ export function profileSVG(k, code, name) {
     for (let x = x0; x <= x1; x += w.p) {
       if (doors.some(d => Math.abs(d - x) < doorW / 2 + .32)) continue;
       const y = B(x / L, f)[1];
-      wins.push(`<rect x="${r2(x - w.w / 2)}" y="${r2(y - w.h / 2)}" width="${w.w}" height="${w.h}" rx="${r2(w.w * .45)}"/>`);
+      wins.push(`<rect x="${r2(x - w.w / 2)}" y="${r2(y - w.h / 2)}" width="${w.w}" height="${w.h}" rx="${r2(w.w * .45)}" stroke="#7f8b95" stroke-width=".05"/>`);
     }
   };
   row(w.f, t.doors, t.doors[0] + 1.25, t.doors.at(-1) - 1.0);
   t.doors.forEach(x => doorAt(x, t.door));
-  for (const x of t.doors) { const y = B(x / L, w.f)[1]; wins.push(`<rect x="${r2(x - w.w / 2)}" y="${r2(y - w.h / 2 - .08)}" width="${w.w}" height="${r2(w.h * .8)}" rx="${r2(w.w * .45)}"/>`); }
+  for (const x of t.doors) { const y = B(x / L, w.f)[1]; wins.push(`<rect x="${r2(x - w.w / 2)}" y="${r2(y - w.h / 2 - .08)}" width="${w.w}" height="${r2(w.h * .8)}" rx="${r2(w.w * .45)}" stroke="#7f8b95" stroke-width=".05"/>`); }
   for (const x of t.owe) { const y = B(x / L, w.f)[1]; doorsSVG.push(`<rect x="${r2(x - .3)}" y="${r2(y - .55)}" width=".6" height="1.0" rx=".12" fill="none" stroke="${line}" stroke-width=".04"/>`); }
   if (t.upper) { row(w.f2, t.upper, t.upper[0] - 4, t.upper.at(-1) + 4.5); t.upper.forEach(x => doorAt(x, t.door2)); }
-  const cock = F.cock.map(([x, f]) => B(x / L, f));
-  let cockpit = `<polygon points="${P(cock)}" fill="${F.mask ? '#0b0d10' : '#1a2029'}"/>`;
-  if (F.mask) cockpit += `<polygon points="${P(F.cock.slice(0, 4).map(([x, f], i) => B((x + (i ? -.25 : .35)) / L, f + (i === 0 || i === 3 ? -.06 : .07))))}" fill="#1f2833"/>`;
-  cockpit += F.frames.map(x => { const a = B(x / L, .08), b = B(x / L, .38 + (t.fam === 'a380' ? .12 : 0)); return `<path d="M${r2(a[0])} ${r2(a[1])}L${r2(b[0] - .12)} ${r2(b[1])}" stroke="${F.mask ? '#2a3038' : liv.body}" stroke-width=".1"/>`; }).join('');
+  const cockpit = glazing(t,G.top,id);
+  const metal = surface(t,id,ground,G.top,G.bot);
   // panel seams and titles
   const seams = [t.doors[0] + 2.4, t.wing.x - .5, t.wing.x + t.wing.cr + .4, L * .78].map(x => { const a = B(x / L, 0), b = B(x / L, 1); return `<path d="M${r2(a[0])} ${r2(a[1])}L${r2(b[0])} ${r2(b[1])}" stroke="rgba(0,0,0,.06)" stroke-width=".03"/>`; }).join('');
   const titles = (liv.titles || []).map(a => { const [x, y] = G.BL(a.x ?? .2, a.f ?? .3); return text({...a, x, y, size: (a.s || .2) * G.Dt, len: a.len ? a.len * L : 0}); }).join('');
@@ -216,9 +229,9 @@ export function profileSVG(k, code, name) {
   const tailFill = Array.isArray(tail.bg) ? `url(#${id}tg)` : tail.bg;
   const tailMain = Array.isArray(tail.bg) ? tail.bg[0] : tail.bg;
   // wing, stabiliser, winglets
-  const wg = t.wing, rad = Math.PI / 180, wr = wg.y * r, rise = wg.semi * Math.tan(wg.dih * rad), tipX = wg.x + wg.semi * Math.tan(wg.le * rad), th = .1 * D * .5;
+  const wg = t.wing, rad = Math.PI / 180, wr = wg.y * r, rise = wg.semi * Math.tan(wg.dih * rad) * .7, tipX = t.tip, th = .1 * D * .5;
   const wing = [[wg.x, wr - th], [tipX, wr - rise - th * .3], [tipX + wg.ct, wr - rise + .05], [wg.x + wg.cr, wr + th * .4]];
-  const flaps = [.22, .45, .68].map(s => { const x = lerp(wg.x + wg.cr, tipX + wg.ct, s), y = lerp(wr + th * .4, wr - rise + .05, s), k = D / 5; return `<path d="M${r2(x - 1.6 * k)} ${r2(y - .05)}Q${r2(x)} ${r2(y + .55 * k)} ${r2(x + 1.9 * k)} ${r2(y - .1)}Z" fill="#a8afb7"/>`; }).join('');
+  const flaps = [.22, .45, .68].map(s => { const x = lerp(wg.x + wg.cr, tipX + wg.ct, s), y = lerp(wr + th * .4, wr - rise + .05, s), k = D / 5; return `<path d="M${r2(x - 1.6 * k)} ${r2(y - .05)}Q${r2(x)} ${r2(y + .55 * k)} ${r2(x + 1.9 * k)} ${r2(y - .1)}Z" fill="url(#${id}steel)"/>`; }).join('');
   const wlc = liv.wl || (tailMain && lum(tailMain) < .85 ? tailMain : '#cfd4da');
   const tx = tipX, ty = wr - rise;
   const WL = {
@@ -234,7 +247,7 @@ export function profileSVG(k, code, name) {
   const stab = [[sb.x, sy - sth], [stx, sy - srise - sth * .4], [stx + sb.ct, sy - srise], [sb.x + sb.cr, sy + sth * .4]];
   // gear
   const gr = t.gear, ns = [];
-  const strut = (x, y0, y1, wdt) => `<rect x="${r2(x - wdt / 2)}" y="${r2(y0)}" width="${r2(wdt)}" height="${r2(y1 - y0)}" fill="#7d848c"/><rect x="${r2(x - wdt / 2)}" y="${r2(y0)}" width="${r2(wdt * .35)}" height="${r2(y1 - y0)}" fill="#a9b0b7"/>`;
+  const strut = (x, y0, y1, wdt) => `<rect x="${r2(x - wdt / 2)}" y="${r2(y0)}" width="${r2(wdt)}" height="${r2(y1 - y0)}" fill="url(#${id}steel)"/><rect x="${r2(x - wdt / 2)}" y="${r2(y0)}" width="${r2(wdt * .35)}" height="${r2(y1 - y0)}" fill="#cad4db"/>`;
   ns.push(strut(gr.n, G.bot(gr.n) - .1, ground - gr.rn, .18 * D / 4), wheel(gr.n, ground - gr.rn, gr.rn));
   const main = (xc, nw, sp) => { let s = strut(xc, wr, ground - gr.rm, .32 * D / 5); if (nw > 1) s += `<rect x="${r2(xc - sp * (nw - 1) / 2)}" y="${r2(ground - gr.rm - .12)}" width="${r2(sp * (nw - 1))}" height=".24" rx=".1" fill="#5d636a"/>`; for (let i = 0; i < nw; i++) s += wheel(xc + (i - (nw - 1) / 2) * sp, ground - gr.rm, gr.rm); return s; };
   const gearMain = gr.mw === 'a380' ? main(gr.m - 3.2, 2, 1.6) + main(gr.m + 1.2, 3, 1.5) : main(gr.m, gr.mw, gr.mw === 3 ? 1.45 : 1.5);
@@ -245,9 +258,10 @@ export function profileSVG(k, code, name) {
   engines += pylon(e.x, e.y) + engine(e, e.x, e.y, liv, id, 0);
   if (e.outer) engines += pylon(e.outer.x, e.outer.y) + engine(e, e.outer.x, e.outer.y, liv, id, 1);
 
-  const x0 = -.03 * L, vw = 1.06 * L, vTop = tipY - .1 * t.H, vH = ground - vTop + .22 * t.H;
+  const x0 = -.03 * t.length, vw = 1.06 * t.length, vTop = tipY - .1 * t.H, vH = ground - vTop + .22 * t.H;
   return `<svg viewBox="${r2(x0)} ${r2(vTop)} ${r2(vw)} ${r2(vH)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(name || 'Unbranded')} ${k} side view, simplified livery">
 <defs>
+  ${metal.defs}
   <linearGradient id="${id}sh" gradientUnits="userSpaceOnUse" x1="0" y1="${r2(-r)}" x2="0" y2="${r2(r)}">
     <stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".07" stop-color="#fff" stop-opacity=".1"/><stop offset=".14" stop-color="#fff" stop-opacity=".7"/><stop offset=".24" stop-color="#fff" stop-opacity=".18"/>
     <stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity=".1"/><stop offset=".88" stop-color="#000" stop-opacity=".3"/><stop offset=".97" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity=".3"/>
@@ -268,16 +282,20 @@ export function profileSVG(k, code, name) {
 <g id="${id}pl">
   <path d="${G.fin}" fill="${tailFill}"/><g clip-path="url(#${id}tc)">${tailArt}<path d="${G.fin}" fill="url(#${id}fin)"/>
     <path d="M${P([FIN(.7, 1.05)])}L${P([FIN(.68, .03)])}" stroke="rgba(0,0,0,.18)" stroke-width=".04"/></g>
-  ${gearMain}
-  <path d="${G.outline}" fill="${liv.body}"/>
-  <g clip-path="url(#${id}fc)">${fus.join('')}${seams}${titles}<g fill="url(#${id}win)">${wins.join('')}</g>${doorsSVG.join('')}${cockpit}
-    <rect x="${r2(x0)}" y="${r2(-r * 1.05)}" width="${r2(vw)}" height="${r2(2.6 * r)}" fill="url(#${id}sh)"/><rect x="0" y="${r2(-r * 1.2)}" width="${r2(L)}" height="${r2(2.6 * r)}" fill="url(#${id}len)"/></g>
+  <g data-layer="gear">${gearMain}${metal.gear}</g>
+  ${metal.antenna}
+  <path data-layer="hull" d="${G.outline}" fill="${liv.body}"/>
+  <g clip-path="url(#${id}fc)">${fus.join('')}${seams}${metal.seams}${titles}<g fill="url(#${id}win)">${wins.join('')}</g>${doorsSVG.join('')}${metal.ports}${cockpit}
+    <rect x="${r2(x0)}" y="${r2(-r * 1.05)}" width="${r2(vw)}" height="${r2(2.13 * r)}" data-layer="shade" fill="url(#${id}gloss)"/><rect x="0" y="${r2(-r * 1.2)}" width="${r2(L)}" height="${r2(2.6 * r)}" fill="url(#${id}len)"/></g>
   <polygon points="${P(stab)}" fill="url(#${id}w)"/>
+  <rect x="${gr.n-.8}" y="${G.bot(gr.n)-.11}" width="1.1" height=".41" rx=".07" fill="url(#${id}steel)"/>
   ${ns.join('')}
-  <polygon points="${P(wing)}" fill="url(#${id}w)"/>${flaps}<path d="M${P([wing[0]])}L${P([wing[1]])}" stroke="#f3f5f7" stroke-width="${r2(D * .025)}" stroke-linecap="round"/>
-  ${engines}
+  ${metal.fair}
+  <path d="M${wg.x-1} ${wr+.25}q2 -.8 5 -.67l5 .12q2 .11 3 .92l-2 .29h-8Z" fill="url(#${id}steel)" opacity=".45"/>
+  <g data-layer="wing-near"><path d="M${P([wing[0]])} Q${wg.x+4} ${wr-.2} ${P([wing[1]])}L${P([wing[2]])} Q${tipX-3} ${wr-.45} ${P([wing[3]])}Z" fill="url(#${id}steel)" stroke="#364754" stroke-width=".028"/>${flaps}<path d="M${P([wing[0]])}L${P([wing[1]])}" stroke="#f3f5f7" stroke-width="${r2(D * .013)}" stroke-linecap="round"/>
+  </g><g data-layer="engine">${engines}</g>
   ${WL}
 </g>
-<use href="#${id}pl" transform="translate(0 ${r2(2 * ground)}) scale(1 -1)" opacity=".16" mask="url(#${id}mk)"/>
+<use href="#${id}pl" transform="translate(0 ${r2(2 * ground)}) scale(1 -1)" opacity=".07" mask="url(#${id}mk)"/>
 </svg>`;
 }

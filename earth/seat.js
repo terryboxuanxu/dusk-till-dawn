@@ -4,9 +4,9 @@
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
-import {profileSVG} from './profile.js?v=1';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
-import {windowView, webglOK} from './view3d.js?v=4';
+import {profileSVG, measures} from './profile.js?v=2';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=6';
+import {windowView, webglOK} from './view3d.js?v=5';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -19,7 +19,7 @@ export const AIRCRAFT = {
     cabins: {J: {rows: [1, 3], layout: '2-2'}, Y: {rows: [5, 30], layout: '3-3'}}, wing: [10, 16]},
   A21N: {name: 'Airbus A321neo', short: 'A321neo', body: 'narrow', range: 7400, length: 44.5, span: 35.8, engines: 'CFM LEAP-1A or PW1100G',
     cabins: {J: {rows: [1, 4], layout: '2-2'}, Y: {rows: [7, 36], layout: '3-3'}}, wing: [14, 21]},
-  A330: {name: 'Airbus A330-300 / -900', short: 'A330', body: 'wide', range: 11750, length: 63.7, span: 60.3, engines: 'Trent 700, CF6 or Trent 7000',
+  A330: {name: 'Airbus A330-300', short: 'A330-300', body: 'wide', range: 11750, length: 63.7, span: 60.3, engines: 'Trent 700 or CF6',
     cabins: {J: {rows: [1, 7], layout: '1-2-1'}, Y: {rows: [15, 44], layout: '2-4-2'}}, wing: [22, 29]},
   B788: {name: 'Boeing 787-8', short: '787-8', body: 'wide', range: 13500, length: 56.7, span: 60.1, engines: 'GEnx-1B or Trent 1000',
     cabins: {J: {rows: [1, 6], layout: '1-2-1'}, Y: {rows: [15, 36], layout: '3-3-3'}}, wing: [18, 24]},
@@ -36,6 +36,8 @@ export const AIRCRAFT = {
   A388: {name: 'Airbus A380-800', short: 'A380', body: 'double', range: 14800, length: 72.7, span: 79.8, engines: 'Trent 900 or GP7200',
     cabins: {F: {rows: [1, 3], layout: '1-2-1'}, J: {rows: [6, 17], layout: '1-2-1', note: 'Upper deck'}, Y: {rows: [40, 72], layout: '3-4-3'}}, wing: [52, 61]}
 };
+AIRCRAFT.A339={...AIRCRAFT.A330,name:'Airbus A330-900',short:'A330-900',engines:'Trent 7000'};
+for (const [k,dims] of Object.entries(measures)) Object.assign(AIRCRAFT[k],dims);
 const CABIN = {F: 'First', J: 'Business', Y: 'Economy'};
 const LETTERS = {'2-2': ['AC', 'DF'], '3-3': ['ABC', 'DEF'], '1-2-1': ['A', 'EF', 'K'], '3-3-3': ['ABC', 'DEF', 'GHK'], '3-4-3': ['ABC', 'DEFG', 'HJK'], '2-4-2': ['AC', 'DEFG', 'HK']};
 
@@ -548,7 +550,11 @@ export function seatPage(root, {fmtDur, onClose}) {
     pickAirline(airline);
     cities = cityViews(trip).filter(v => trip.legs[legIx].origin === v.code && v.kind === 'takeoff' || trip.legs[legIx].destination === v.code && v.kind === 'landing');
   }
-  function fleetFor(a) { const km = leg().km; return (a ? AIRLINES[a].fleet : [suggestType({legs: [leg()]})]).filter(t => AIRCRAFT[t].range >= km); }
+  function fleetFor(a) {
+    const fleet = a ? AIRLINES[a].fleet : [suggestType({legs:[leg()]})];
+    const candidates = fleet.flatMap(t=>t==='A330' ? ['A330','A339'] : [t]).filter(t=>AIRCRAFT[t].range>=leg().km);
+    return candidates.length ? candidates : ['A35K'];
+  }
   function pickAirline(a) {
     airline = a;
     const fleet = fleetFor(a);
@@ -601,7 +607,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     requestAnimationFrame(() => box.classList.add('ready'));
     const cr = $('.sp-credit'), b = document.createElement('b'); cr.replaceChildren(b, document.createTextNode(''));
     b.textContent = airline ? name : AIRCRAFT[type].name;
-    cr.lastChild.textContent = airline ? AIRCRAFT[type].name + ' · drawn to scale, livery simplified' : 'No mainline jet operator on this route in our list';
+    cr.lastChild.textContent = airline ? AIRCRAFT[type].name + ' · based on airport planning dimensions · illustrative livery' : 'No mainline jet operator on this route in our list';
   }
 
   // ---------- cards ----------

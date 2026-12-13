@@ -25,7 +25,7 @@ const FAMILY = {
   b777: {a: .125, b: .19, n: 3.4, y: 1.14, ceil: 'vault', top: 2.36},
   a380: {a: .125, b: .185, n: 3.6, y: 1.14, ceil: 'vault', top: 2.34}
 };
-const TYPE_FAMILY = {B738: 'b737', B38M: 'b737', A20N: 'a320', A21N: 'a320', A330: 'a330', B788: 'b787', B789: 'b787', B78X: 'b787',
+const TYPE_FAMILY = {B738: 'b737', B38M: 'b737', A20N: 'a320', A21N: 'a320', A330: 'a330', A339: 'a330', B788: 'b787', B789: 'b787', B78X: 'b787',
   A359: 'a350', A35K: 'a350', B77W: 'b777', A388: 'a380'};
 const BODY_FAMILY = {narrow: 'b737', wide: 'b777', double: 'a380'};
 const SEAT = {Y: {w: .46, pitch: .8}, R: {w: .56, pitch: .97}, J: {w: .78, pitch: 1.6}, F: {w: .96, pitch: 2.1}};
