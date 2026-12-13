@@ -231,7 +231,7 @@ const WINGS = {
   a330: {S: 26.5, cr: 10, ct: 1.8, sweep: 30, dih: 5.5, x0: 3.2, y0: -2.8, z0: 2, eng: [.31], er: 1.5, el: 5.6, tip: 'winglet', hw: 2.7},
   a380: {S: 36.8, cr: 15, ct: 2.6, sweep: 33.5, dih: 5.6, x0: 4.4, y0: -3.6, z0: 2.6, eng: [.27, .5], er: 1.7, el: 6.4, tip: 'fence', hw: 1.6}
 };
-const WING_FAMILY = {B738: 'narrow', B38M: 'narrow', A20N: 'narrow', A21N: 'narrow', A330: 'a330', B788: 'b787', B789: 'b787', B78X: 'b787', A359: 'a350', A35K: 'a350', B77W: 'b777', A388: 'a380'};
+const WING_FAMILY = {B738: 'narrow', B38M: 'narrow', A20N: 'narrow', A21N: 'narrow', A330: 'a330', A339: 'a330', B788: 'b787', B789: 'b787', B78X: 'b787', A359: 'a350', A35K: 'a350', B77W: 'b777', A388: 'a380'};
 // NACA-like thickness, a little fuller on top
 const yt = (u, t) => 5 * t * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
 // loft airfoil sections into one surface: each section {le, c, aft, up, t, u0, u1}
