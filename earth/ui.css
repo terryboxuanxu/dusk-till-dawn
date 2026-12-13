@@ -559,3 +559,14 @@ body.seat-open{overflow:hidden}body.seat-open #planner{visibility:hidden}
 .sp-stage .sp-hint{bottom:70px;font-size:12px;max-width:94%;white-space:normal;text-align:center;pointer-events:none}
 .sp-cabin3d{touch-action:none}
 @media(max-width:450px){.sp-walk button{padding:0 11px}.sp-stage .sp-hint{width:max-content}}
+
+.sp-zoom{align-self:flex-start;max-width:100%}
+.sp-zoom button{padding:7px 12px;font-size:12px;min-height:34px;color:#c7d0da}
+.sp-zoom button[aria-pressed=true]{border-radius:20px;background:#ffffff26;color:white}
+.sp-plan{background:#0b121b;border-radius:16px;border:1px solid #ffffff1a;padding:0 14px;font-size:13px}
+.sp-plan summary{cursor:pointer;padding:13px 0;color:#b9e5ff}
+.sp-plan svg{display:block;width:100%;max-height:295px;margin:auto}
+.sp-plan p,.sp-plan-note{font-size:12px;color:#b0c1d2;line-height:1.5}
+.sp-plan-note{display:flex;justify-content:space-between;padding-bottom:5px}
+.sp-credit a{display:inline-block;pointer-events:auto;text-decoration:none;color:#a6d3ff;padding:4px 8px}
+@media(min-width:781px) and (max-height:800px){.sp-winfo{gap:7px}.seat-page[data-mode=window] .sp-stage{min-height:510px}}

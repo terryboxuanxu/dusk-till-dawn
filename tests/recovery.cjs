@@ -20,7 +20,7 @@ let server=http.createServer((req,res)=>{
  await p.goto(base+'?flight=JFK-LHR#earth')
  await p.waitForSelector('#loading',{state:'hidden'})
  let res=await p.evaluate(async()=>{
- let r=await import('./journey.js?v=1'),s=await import('./seat.js?v=31'),trip=r.makeTrip(['JFK','LHR'],Date.UTC(2027,0,10,12)),sun=r.sunSamples(trip),seat=r.windowSeat(trip,sun)
+ let r=await import('./journey.js?v=1'),s=await import('./seat.js?v=32'),trip=r.makeTrip(['JFK','LHR'],Date.UTC(2027,0,10,12)),sun=r.sunSamples(trip),seat=r.windowSeat(trip,sun)
  let el=document.createElement('div');el.id='test';el.hidden=true
  let pg=s.seatPage(el,{fmtDur:x=>x+'m',onClose:()=>{}})
  let src=0x20261213,rand=()=>{src=(1664525*src+1013904223)>>>0;return src/4294967296}

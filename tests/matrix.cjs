@@ -18,7 +18,7 @@ let server=http.createServer((req,res)=>{
  await p.goto(base+'#earth')
  await p.locator('[data-a=results]').first().waitFor()
  await p.evaluate(async()=>{
-   const seat=await import('./seat.js?v=31'),l=await import('./layout.js?v=1'),r=await import('./journey.js?v=1')
+   const seat=await import('./seat.js?v=32'),l=await import('./layout.js?v=1'),r=await import('./journey.js?v=1')
    const root=document.getElementById('seat-page')
    const sp=seat.seatPage(root,{fmtDur:n=>n+' min',onClose:()=>{}})
    Object.assign(r.airports,{JER:['Saint Helier',-2.2,49.2,'Europe/London'],GCI:['Saint Peter Port',-2.6,49.4,'Europe/London']})

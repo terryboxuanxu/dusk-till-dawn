@@ -3,14 +3,14 @@ import {airports,makeTrip,drawTrip} from './journey.js?v=1';
 import {dateKey,addDays,sunVector} from './solar.js';
 import {AIRCRAFT,CABIN} from './layout.js?v=1';
 import {AIRLINES} from './airlines.js?v=5';
-import {profileSVG} from './profile.js?v=4';
+import {profileSVG} from './profile.js?v=5';
 import {sheets} from './sources.js?v=1';
-import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=1';
-import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=1';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=1';
+import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=2';
+import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=2';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=2';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
-root.innerHTML='<link rel="stylesheet" href="./planner.css?v=1"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
+root.innerHTML='<link rel="stylesheet" href="./planner.css?v=2"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
 let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='';
@@ -110,7 +110,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=31');
+      const {seatPage:factory}=await import('./seat.js?v=32');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
@@ -210,7 +210,7 @@ function models(){
 function nose(){
   const k=o.model,box=k==='A388'?'-.6 -4.7 8.3 8.8':o.t.body==='narrow'?'-.6 -2.5 7.1 4.9':'-.6 -3.6 8.4 6.6';
   const svg=profileSVG(k,o.k,AIRLINES[o.k]?.name||'').replace(/viewBox="[^"]+"/,'viewBox="'+box+'"');
-  popup(o.t.name,`<div class="zoom">${svg}</div><p>Flight deck · Side elevation. Pane positions estimated from airport planning drawings. Reflections and livery are illustrative.</p><a href="${esc(sheets[k])}" target="_blank" rel="noopener noreferrer">Manufacturer drawing ${I('ext')}</a>`,'');
+  popup(o.t.name,`<div class="zoom">${svg}</div><p>Flight deck · Side elevation. Pane positions estimated from airport planning drawings. Reflections and livery are illustrative.</p><a href="${esc(sheets[k])}" target="_blank" rel="noopener noreferrer">Manufacturer drawing ${I('ext')}</a><a class="compare-link" target="_blank" rel="noopener" href="./aircraft.html?type=${k}">Compare all 13 aircraft ${I('ext')}</a>`,'');
   dialog.classList.add('nose');
   const url=link();url.searchParams.set('inspect','cockpit');
   history.replaceState(null,'',url);
@@ -228,7 +228,7 @@ root.addEventListener('click',async e=>{
   if(a==='about')return popup('Dusk Till Dawn',`<p>Explore simulated flights and window views. Check live times and fares with providers. Preferences and the last route stay in this browser.</p>
     <p>Airports · OurAirports (public domain) and airportsdata (MIT). Equipment and arrivals · BTS public data. Operator directory · Wikipedia airport articles. Snapshot Dec 13, 2026.</p>
     <p>Aircraft · Boeing and Airbus planning dimensions. Illustrative liveries. Earth · NASA Blue Marble and Black Marble, Solar System Scope and EOX 2016 (CC BY 4.0). Buildings © OpenStreetMap contributors (ODbL).</p>
-    <p><a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md" target="_blank" rel="noopener">Sources and licenses ${I('ext')}</a></p>`);
+    <p><a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md" target="_blank" rel="noopener">Sources and licenses ${I('ext')}</a></p><p><a href="./aircraft.html" target="_blank" rel="noopener">Flight deck studies ${I('ext')}</a></p>`);
   if(a==='source')return popup('How we estimate the view','<p>Times follow a great-circle path with slower travel near each airport. We sample the sun every five minutes and interpolate crossings of the geometric horizon. Altitude, cloud and actual turns change visibility.</p><p>Window score out of 100 · View preference 45, clear of wing 25, estimated alignment 20 and distance from cabin ends 10. City guidance is available near selected airports.</p>');
   if(a==='share'){
     try{await navigator.clipboard.writeText(location.href);popup('Link copied','<p>Anyone with this link can open the same trip.</p>')}

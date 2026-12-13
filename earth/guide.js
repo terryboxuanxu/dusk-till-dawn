@@ -1,7 +1,7 @@
 // Route history and the window guide are shared by the itinerary and seat map.
 import {AIRLINES, operatorsFor} from './airlines.js?v=5';
 import {AIRCRAFT,suggestType,windowLetters,sideOf} from './layout.js?v=1';
-import {windowStations} from './profile.js?v=4';
+import {windowStations} from './profile.js?v=5';
 const cache=new Map();
 export async function historyFor(leg) {
   const prefix=leg.origin[0];
@@ -53,13 +53,21 @@ const rows=new Map();
 export function placement(type,cabin){
   const key=type+cabin;
   if(rows.has(key))return rows.get(key);
-  const t=AIRCRAFT[type], c=t.cabins[cabin], w=windowStations(type);
-  const pitch=cabin==='Y'?.8:cabin==='J'?t.body==='narrow'?.97:1.6:2.1;
-  const first=cabin==='Y'?w.at(-1)-.55-pitch*(c.rows[1]-c.rows[0]):w[0]+(cabin==='J'&&t.cabins.F&&type!=='A388'?4.6:0);
-  const result=Array.from({length:c.rows[1]-c.rows[0]+1},(_,i)=>{
-    const x=first+i*pitch, distance=Math.min(...w.map(a=>Math.abs(a-x)));
-    return {row:c.rows[0]+i,x,distance,align:Math.max(0,1-distance/.55)};
-  });
+  const t=AIRCRAFT[type], c=t.cabins[cabin], w=windowStations(type,cabin);
+  const pitch=cabin==='Y'?(type.startsWith('A2') ? .76 : .8):cabin==='J'?(t.body==='narrow' ? .97 : 1.6):2.1;
+  const aft=cabin==='Y',dir=aft?-1:1;
+  let x=aft?w.at(-1)-.18:w[0]+(cabin==='J'&&t.cabins.F&&type!=='A388'?5.25:0);
+  const gaps=w.slice(1).map((p,i)=>[w[i],p]).filter(([a,b])=>b-a>.96);
+  const result=[];
+  for(let i=0;i<=c.rows[1]-c.rows[0];i++){
+    // Leave an open area at door stations. Never put a seat in the missing window band.
+    for(const [a,b] of gaps)if(x>a+.22&&x<b-.22)x=aft?a:b;
+    const near=w.reduce((p,q)=>Math.abs(p-x)<Math.abs(q-x)?p:q);
+    const distance=Math.abs(near-x);
+    result.push({row:aft?c.rows[1]-i:c.rows[0]+i,x,pitch,distance,delta:near-x,align:Math.max(0,1-distance/.55)});
+    x+=dir*pitch;
+  }
+  if(aft)result.reverse();
   rows.set(key,result);return result;
 }
 export function outlook(l,side) {

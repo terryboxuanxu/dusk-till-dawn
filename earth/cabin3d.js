@@ -426,11 +426,13 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const S = BODY[o.body] || BODY.wide, F = FAMILY[TYPE_FAMILY[o.type] || BODY_FAMILY[o.body]] || FAMILY.b777, sec = section(S);
     const podded = o.cabin !== 'Y' && o.body !== 'narrow', K = o.cabin === 'Y' ? SEAT.Y : podded ? SEAT[o.cabin] : SEAT.R;
     const groups = o.letters, nSeats = groups.join('').length, aisle = o.cabin === 'Y' ? .48 : .62, ng = groups.length;
-    const w = Math.min(K.w, (2 * sec.wz(.6) - .16 - (ng - 1) * aisle) / nSeats), P = K.pitch;
+    const w = Math.min(K.w, (2 * sec.wz(.6) - .16 - (ng - 1) * aisle) / nSeats), P = o.stations?.[0]?.pitch || K.pitch;
     const rows = o.rows, nRows = rows[1] - rows[0] + 1;
-    const x0 = -(podded ? P * .55 + .9 : 1.3), x1 = (nRows - 1) * P + (podded ? P * .5 + .9 : 1.1), L = x1 - x0, xm = (x0 + x1) / 2;
+    const rowXs=Array.from({length:nRows},(_,r)=>o.stations?o.stations[r].x-o.stations[0].x:r*P);
+    const closest=x=>rowXs.reduce((best,v,i)=>Math.abs(v-x)<Math.abs(rowXs[best]-x)?i:best,0);
+    const x0 = -(podded ? P * .55 + .9 : 1.3), x1 = rowXs.at(-1) + (podded ? P * .5 + .9 : 1.1), L = x1 - x0, xm = (x0 + x1) / 2;
     const zW = sec.wz(S.binLo), zi = zW - S.binD;
-    cfg = {...o, x0, x1, P, rows};
+    cfg = {...o, x0, x1, P, rows, rowXs};
 
     // seat positions across the cabin; A is the left window (+z when facing forward, −x)
     const zs = [], gz = [];
@@ -445,7 +447,8 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
 
     // ----- sidewalls with real window openings and moulded reveals -----
     const p = o.pitchW || S.pitchW, sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
-    const xs = []; for (let x = x0 + .75 + p / 2; x + p / 2 < x1 - .35; x += p) xs.push(x);
+    const xs=(o.windows||[]).map(x=>x-o.stations[0].x).filter(x=>x-p/2>x0+.05&&x+p/2<x1-.05);
+    if(!xs.length)for (let x = x0 + .75 + p / 2; x + p / 2 < x1 - .35; x += p) xs.push(x);
     const xa = xs[0] - p / 2, xb = xs[xs.length - 1] + p / 2, wallParts = [], ec = !!F.ec;
     const D = S.depth, Wsh = 2 * (F.a + .06), Hsh = 2 * (F.b + .035) + .02;
     const shadeG = new THREE.PlaneGeometry(1, 1); shadeG.translate(0, -.5, 0); shadeG.scale(Wsh, Hsh, 1);
@@ -454,11 +457,13 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       wallParts.push(band(sec, S.binLo, σ, x0, x1, 0, sw - Hh + .0015), band(sec, S.binLo, σ, x0, x1, sw + Hh - .0015, sec.len));
       if (xa > x0) wallParts.push(band(sec, S.binLo, σ, x0, xa + .0015, sw - Hh, sw + Hh));
       if (xb < x1) wallParts.push(band(sec, S.binLo, σ, xb - .0015, x1, sw - Hh, sw + Hh));
+      for(let i=1;i<xs.length;i++)if(xs[i]-xs[i-1]>p+.05)
+        wallParts.push(band(sec,S.binLo,σ,xs[i-1]+p/2-.0015,xs[i]-p/2+.0015,sw-Hh,sw+Hh));
       const bay = windowBay(sec, S.binLo, σ, F, p, sw, Hh, th, Q.rings), rv = reveal(sec, σ, F, sw, D, bay.hole, th, Q.ring);
       const at = xs.map(x => T(x, 0, 0));
       inst(bay.geo, mats.wall, at); inst(rv.geo, mats.reveal, at);
       const pane = inst(paneGeo(rv, F, σ, 1.012, -.002, Q.th), mats.pane[σ > 0 ? 0 : 1], at, {cast: false, receive: false});
-      pane.userData.info = xs.map((x, i) => ({side: σ > 0 ? 'left' : 'right', x, i, row: Math.max(rows[0], Math.min(rows[1], rows[0] + Math.round((x + .1) / P)))}));
+      pane.userData.info = xs.map((x, i) => ({side: σ > 0 ? 'left' : 'right', x, i, row: rows[0]+closest(x)}));
       pane.userData.tint = xs.map((x, i) => ec ? (hash(i * 3.1 + σ * 17) < .16 ? 4 : hash(i * 5.7 + σ * 3) < .2 ? 2 : 0) : 0);
       panes.push(pane);
       inst(paneGeo(rv, F, σ, 1.1, D * .26, Q.th), mats.glass, at, {cast: false, receive: false});
@@ -537,7 +542,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
 
     // ----- seats -----
     const seatAt = [], contact = [];
-    for (let r = 0; r < nRows; r++) for (const s of zs) seatAt.push({x: r * P, z: s.z, s, r});
+    for (let r = 0; r < nRows; r++) for (const s of zs) seatAt.push({x: rowXs[r], z: s.z, s, r});
     const aisleSide = s => s.gi === 0 ? -1 : s.gi === ng - 1 ? 1 : Math.sign(s.z) || 1;
     if (!podded) {
       const lux = o.cabin !== 'Y', kit = recliner(w, Q, lux), M = seatAt.map(a => T(a.x, 0, a.z));
@@ -547,10 +552,10 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       const arms = [], legs = [], beams = [];
       for (let r = 0; r < nRows; r++) for (const g of gz) {
         const n = Math.round(g.w / w);
-        for (let k = 0; k <= n; k++) arms.push(T(r * P, 0, g.a - k * w + (k === 0 ? -.03 : k === n ? .03 : 0)));
-        for (const sd of [-1, 1]) legs.push(T(r * P, 0, g.c + sd * g.w * .28));
-        for (const bxx of [-.12, .12]) beams.push(T(r * P + bxx, .35, g.c).multiply(new THREE.Matrix4().makeScale(1, 1, g.w - .08)));
-        contact.push(T(r * P + .02, .003, g.c).multiply(new THREE.Matrix4().makeScale(P * .8, 1, g.w + .1)));
+        for (let k = 0; k <= n; k++) arms.push(T(rowXs[r], 0, g.a - k * w + (k === 0 ? -.03 : k === n ? .03 : 0)));
+        for (const sd of [-1, 1]) legs.push(T(rowXs[r], 0, g.c + sd * g.w * .28));
+        for (const bxx of [-.12, .12]) beams.push(T(rowXs[r] + bxx, .35, g.c).multiply(new THREE.Matrix4().makeScale(1, 1, g.w - .08)));
+        contact.push(T(rowXs[r] + .02, .003, g.c).multiply(new THREE.Matrix4().makeScale(P * .8, 1, g.w + .1)));
       }
       inst(armrestGeo(Q, lux), mats.arm, arms); inst(legGeo(Q), mats.metal, legs);
       inst(part(new THREE.CylinderGeometry(.02, .02, 1, Q.curve + 2).rotateX(Math.PI / 2), {ao: false, k: .8}), mats.metal, beams);
@@ -681,9 +686,9 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
   function focus(row, side, smooth = true) {
     if (!cfg) return;
     cfg.side = side; cfg.position=row; anim=null;
-    const r = row - cfg.rows[0], x = r * cfg.P;
+    const r = row - cfg.rows[0], x = cfg.rowXs[r];
     const pane = panes.find(p => p.userData.info[0]?.side === side);
-    if (pane) { let best = 0; pane.userData.info.forEach((inf, i) => { if (Math.abs(inf.x - (x - .1)) < Math.abs(pane.userData.info[best].x - (x - .1))) best = i; }); openWin = {side, i: best}; }
+    if (pane) { let best = 0; pane.userData.info.forEach((inf, i) => { if (Math.abs(inf.x - x) < Math.abs(pane.userData.info[best].x - x)) best = i; }); openWin = {side, i: best}; }
     applyShades(); applyView();
     cfg.focusX = x; aimSun();
     const az = side === 'left' ? Math.max(...cfg.aisleZ) : Math.min(...cfg.aisleZ);
@@ -699,7 +704,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const row=Math.max(cfg.rows[0],Math.min(cfg.rows[1],(cfg.position??cfg.rows[0])+step));
     cfg.position=row;
     const az=cfg.side==='left'?Math.max(...cfg.aisleZ):Math.min(...cfg.aisleZ);
-    const x=(row-cfg.rows[0])*cfg.P;
+    const x=cfg.rowXs[row-cfg.rows[0]];
     const to=V(Math.max(cfg.x0+.4,Math.min(cfg.x1-.4,x+.18)),1.56,az);
     const end=face?face*Math.PI/2:step?Math.sign(-step)*Math.PI/2:yaw;
     const fromYaw=end-Math.atan2(Math.sin(end-yaw),Math.cos(end-yaw));
@@ -734,7 +739,12 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
   });
   canvas.addEventListener('pointerup', e => {
     const was = drag; drag = null;
-    if (was && moved < 6) { const p = pick(e); if (p) onWindow?.({side: p.side, x: p.x, row: p.row}); }
+    if (was && moved < 6) {
+      let p = pick(e);
+      if(!p&&e.pointerType==='touch')for(const [dx,dy] of [[-9,0],[9,0],[0,-9],[0,9],[-16,0],[16,0]]){
+        p=pick({clientX:e.clientX+dx,clientY:e.clientY+dy});if(p)break;
+      }
+      if (p) onWindow?.({side: p.side, x: p.x, row: p.row}); }
   });
   canvas.addEventListener('pointercancel',()=>{drag=null;setHover(null)});
   canvas.addEventListener('pointerleave', () => setHover(null));
