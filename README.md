@@ -45,3 +45,9 @@ Early static maps (Days 1–7) remain in the original challenge repository.
 - Direct routes: a November 2026 public route snapshot (`flight/nonstop.js`).
 
 Created by Terry Boxuan Xu.
+
+## Sharing and recovery
+
+A link such as [JFK to London](https://terryboxuanxu.github.io/dusk-till-dawn/earth/index.html?flight=JFK-LHR&seat=0.AA.B789-Y-32A#earth) encodes the leg, carrier, aircraft, cabin and seat. Cabin layouts are illustrative. An out-of-range row is moved to a valid row and the URL is updated. Preferences survive only where browser storage is available.
+
+[Imagery processing notes](earth/README.md). Use debug=1 only to inspect the building counter.

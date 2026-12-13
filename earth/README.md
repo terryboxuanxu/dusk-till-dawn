@@ -1,13 +1,8 @@
-# Dusk Till Dawn
-Day 17 of the 2026 #30DayMapChallenge. Follow sunlight and satellite-observed city lights across the contiguous United States.
+# Dusk Till Dawn — rendering notes
 
-[Open the interactive map](https://terbear15.github.io/30DayMapChallenge2026/day17-light-dark/)
+See the [project overview](../README.md) for usage. [Open the site](https://terryboxuanxu.github.io/dusk-till-dawn/earth/index.html#earth).
 
-Run locally with python -m http.server 8000 from this directory, then open http://localhost:8000. The static site also runs on GitHub Pages.
-
-NASA Blue Marble imagery depicts November 2004. Black Marble lights are from the 2016 composite. The animation models solar illumination and reveals the composite as night falls. The regional clocks follow IANA time zones. The time-zone boundary overlay is unavailable in this edition.
-
-## Rebuild the textures
+## Imagery preparation
 
 Install Pillow. Create a Data directory beside assets and save the following NASA originals in it. Run python Scripts/prepare_imagery.py from this directory.
 

@@ -3,7 +3,7 @@ import {earthView} from './earth.js?v=seam2';
 import {airportLayer} from './airports.js?v=metal1';
 import {airports as catalog, matches, parseTrip, makeTrip, tripOptions, tripState, localStamp, drawTrip,
   sunSamples, windowSeat, hubImpact} from './route.js?v=metal1';
-import {seatPage} from './seat.js?v=27';
+import {seatPage} from './seat.js?v=28';
 
 const REF = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const dateKey = (d, z = REF) => zoneDateKey(d, z), zonedTime = (k, h = 0, z = REF) => zoneTime(k, h, z);
@@ -447,7 +447,13 @@ function renderSeat() {
 }
 
 // ---------- Day 28 · body clock ----------
-const sleepPref = JSON.parse(localStorage.getItem('dtd-sleep') || '[23,7]');
+const sleepPref = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem('dtd-sleep'));
+    if (Array.isArray(a) && a.length === 2 && a.every(n => Number.isInteger(n) && n >= 0 && n < 24)) return a;
+  } catch { /* Storage may be disabled. */ }
+  return [23, 7];
+})();
 for (const id of ['jl-bed', 'jl-wake']) for (let h = 0; h < 24; h++) el(id).add(new Option(String(h).padStart(2, '0') + ':00', String(h)));
 el('jl-bed').value = sleepPref[0]; el('jl-wake').value = sleepPref[1];
 function paintSleep(bar) {
@@ -457,7 +463,7 @@ function paintSleep(bar) {
 }
 el('jl-bed').onchange = el('jl-wake').onchange = () => {
   sleepPref[0] = +el('jl-bed').value; sleepPref[1] = +el('jl-wake').value;
-  localStorage.setItem('dtd-sleep', JSON.stringify(sleepPref)); paintSleep(el('jl-body')); paintSleep(el('jl-dest')); if (trip) updateJetlag();
+  try { localStorage.setItem('dtd-sleep', JSON.stringify(sleepPref)); } catch { /* Session only. */ } paintSleep(el('jl-body')); paintSleep(el('jl-dest')); if (trip) updateJetlag();
 };
 paintSleep(el('jl-body')); paintSleep(el('jl-dest'));
 const hourOf = (d, zone) => { const [h, m] = clockParts(d, zone).time.split(':').map(Number); return h + m / 60; };
@@ -534,7 +540,7 @@ try {
   render(0, lon, lat, zoom, sunVector(new Date(instant)), 'World');
   el('explore').onclick = enter;
   el('welcome').oncancel = e => { e.preventDefault(); enter(); };
-  if (location.hash === '#earth') { enter(); start(); } else el('welcome').showModal();
+  if (f || location.hash === '#earth') { enter(); start(); } else el('welcome').showModal();
 } catch (err) {
   el('loading').hidden = true;
   const gl = /webgl/i.test(err?.message || '');

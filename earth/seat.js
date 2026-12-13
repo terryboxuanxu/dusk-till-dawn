@@ -6,7 +6,7 @@ import {tripState} from './route.js?v=metal1';
 import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=1';
 import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=5';
-import {windowView, webglOK} from './view3d.js?v=3';
+import {windowView, webglOK} from './view3d.js?v=4';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
@@ -427,6 +427,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     <div class="sp-headtext"><p class="eyebrow">Choose your window</p><h2 class="sp-title"></h2><p class="sp-sub"></p></div>
     <div class="segmented sp-legs" role="radiogroup" aria-label="Flight"></div>
   </header>
+  <div class="sp-recovery" role="status" hidden></div>
   <div class="sp-tip" aria-live="polite">
     <span class="sp-tip-icon" aria-hidden="true"></span>
     <p class="sp-tip-text"><b></b><span></span></p>
@@ -783,12 +784,24 @@ export function seatPage(root, {fmtDur, onClose}) {
       if (m && carriers.includes(m[2])) pickAirline(m[2]);
       if (m && fleetFor(airline).includes(m[3]) && AIRCRAFT[m[3]].cabins[m[4]]) { type = m[3]; cabin = m[4]; }
       chosen = recommend();
-      if (m && sideOf(m[6], layout())) chosen = {row: +m[5], letter: m[6]};
+      const limits = AIRCRAFT[type].cabins[cabin].rows;
+      if (m) {
+        chosen.row = Math.min(limits[1], Math.max(limits[0], Number(m[5])));
+        if (sideOf(m[6], layout())) chosen.letter = m[6];
+      }
+      const actual = [legIx, airline || '-', type].join('.') + '-' + cabin + '-' + chosen.row + chosen.letter;
+      const notice = $('.sp-recovery');
+      notice.hidden = !saved || actual === saved;
+      notice.textContent = notice.hidden ? '' : 'That seat is not in this layout. Showing ' + chosen.row + chosen.letter + ' instead.';
       time = instant > start() && instant < end() ? instant : (cities.find(v => v.kind === 'takeoff')?.time ?? start() + (end() - start()) / 2);
       root.hidden = false; document.body.classList.add('seat-open');
       mode = 'aircraft'; setMode('aircraft');
       renderAll(); setTime(time);
-      $('.sp-back').focus({preventScroll: true, focusVisible: false});
+      const back = $('.sp-back');
+      const keyboard = document.activeElement !== document.body && document.activeElement?.matches(':focus-visible');
+      back.classList.toggle('sp-autofocus', !keyboard);
+      back.onblur = back.onkeydown = () => back.classList.remove('sp-autofocus');
+      back.focus({preventScroll: true});
     },
     close() { playing = false; cancelAnimationFrame(raf); cab3d?.stop(); root.hidden = true; document.body.classList.remove('seat-open');
       const url = new URL(location.href); url.searchParams.delete('seat'); history.replaceState(null, '', url); },
