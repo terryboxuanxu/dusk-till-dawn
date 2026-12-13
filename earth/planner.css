@@ -74,3 +74,6 @@ dialog.fullscreen{width:min(94%,1200px);max-width:94vw;background:#04070d}
 #app:has(.pending):after{display:none}
 #app[aria-busy=true] button{cursor:wait}
 @media(min-width:761px){.form .box .field span{max-width:80%}}
+
+.nose a{margin-right:24px;min-height:44px}
+.nose p{margin-top:16px}

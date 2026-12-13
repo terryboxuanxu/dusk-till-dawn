@@ -1,17 +1,18 @@
 // Day 05 · Senses: Sight — choose a seat, then look out of its window.
 // Aircraft and cabin layouts are generic, typical configurations: no free source says
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
+import {sectionPlan} from './window-plan.js?v=1';
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=1';
 import {AIRLINES, CITY} from './airlines.js?v=5';
-import {profileSVG, pitchFor} from './profile.js?v=4';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=7';
-import {windowView, webglOK} from './view3d.js?v=5';
+import {profileSVG, pitchFor, windowStations} from './profile.js?v=5';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=8';
+import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
 import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=1';
-import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=1';
+import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=2';
 export {AIRCRAFT, suggestType, cityViews};
 // ---------- sun & moon in the aircraft's frame ----------
 function frame(lon, lat) {
@@ -139,7 +140,7 @@ export async function paintWindow(canvas, st, side, opts = {}) {
   const alt = st.alt ?? (st.ground ? .05 : CRUISE), low = 1 - smooth(2, 8, alt);
   const look = st.heading + (side === 'right' ? 90 : -90);
   // lower in the climb and approach, the view tilts down toward the ground
-  const hfov = 62, horizonY = H * (.46 - .12 * low), ppd = W / hfov, radPx = hfov / W * RAD;
+  const hfov = opts.hfov||56, horizonY = H * (.46 - .12 * low), ppd = W / hfov, radPx = hfov / W * RAD;
   const dip = Math.acos(R / (R + alt)) / RAD;
   const sunRel = ((st.sun.az - look + 540) % 360) - 180;
   const sunUp = st.sun.alt;
@@ -365,6 +366,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="sp-winfo">
         <p class="sp-caption" aria-live="polite"></p>
         <div class="sp-moments"></div>
+        <div class="sp-zoom segmented" role="group" aria-label="View angle"><button data-angle="56" aria-pressed="true">Wide</button><button data-angle="39" aria-pressed="false">Natural</button><button data-angle="28" aria-pressed="false">Closer</button></div>
         <div class="sp-scrub"><button class="play metal sp-play" aria-label="Play the flight"><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6a.6.6 0 0 0 .9.5l9-5.8a.6.6 0 0 0 0-1L7.4 3.7a.6.6 0 0 0-.9.5Z"/></svg><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4" width="3" height="12" rx="1"/><rect x="11.5" y="4" width="3" height="12" rx="1"/></svg></button><input type="range" class="sp-time" min="0" max="1000" step="1" aria-label="Time in the flight"><span class="sp-clock"></span></div>
         <p class="note sp-winhint"></p>
       </div>
@@ -381,6 +383,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="segmented sp-cabins" role="radiogroup" aria-label="Cabin"></div>
       <div class="sp-legend"><span><i class="lg win"></i>Window seat</span><span><i class="lg sun"></i>Sunrise / sunset side</span><span><i class="lg city"></i>City view</span><span><i class="lg wingk"></i>Over the wing</span></div>
       <div class="sp-cityside"></div>
+      <details class="sp-plan"></details>
       <div class="sp-compare"></div>
       <div class="sp-map" role="grid" aria-label="Seats. Only window seats can be chosen."></div>
     </section>
@@ -390,7 +393,12 @@ export function seatPage(root, {fmtDur, onClose}) {
   const view = $('.sp-view');
   // the WebGL view (falls back to the 2D painting where WebGL 2 is missing)
   const view3 = document.createElement('canvas'); view3.className = 'sp-view'; view3.setAttribute('aria-hidden', 'true');
-  let win3d;
+  let win3d,hfov=56;
+  for(const b of root.querySelectorAll('[data-angle]'))b.onclick=()=>{
+    hfov=+b.dataset.angle;
+    for(const c of root.querySelectorAll('[data-angle]'))c.setAttribute('aria-pressed',String(b===c));
+    paint();
+  };
   // ---------- the window frame, its shade, and electrochromic dimming on the 787 ----------
   let frameKey = '', frame = null, shadeF = 0, tint = 0, dragging = false;
   const TINTS = [[0, 1], [.3, .93], [.5, .82], [.68, .66], [.86, .48]]; // overlay strength, glass brightness
@@ -531,7 +539,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (key === built) return;
     built = key;
     const t = AIRCRAFT[type], c = t.cabins[cabin];
-    cab3d.build({type, pitchW:pitchFor(type), body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
+    cab3d.build({type, pitchW:pitchFor(type), windows:windowStations(type,cabin),stations:placement(type,cabin), body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
     cab3d?.focus(chosen.row, sideOf(chosen.letter, c.layout), false);
   }
   function openWindow(d) {
@@ -550,6 +558,9 @@ export function seatPage(root, {fmtDur, onClose}) {
     const cr = $('.sp-credit'), b = document.createElement('b'); cr.replaceChildren(b, document.createTextNode(''));
     b.textContent = airline ? name : AIRCRAFT[type].name;
     cr.lastChild.textContent = airline ? AIRCRAFT[type].name + ' · based on airport planning dimensions · illustrative livery' : 'No mainline jet operator on this route in our list';
+    const ref=document.createElement('a');
+    ref.textContent='Flight deck ↗';ref.href='./aircraft.html?type='+type;
+    ref.target='_blank';ref.rel='noopener';cr.append(ref);
   }
 
   // ---------- cards ----------
@@ -639,7 +650,9 @@ export function seatPage(root, {fmtDur, onClose}) {
       row.append(rn());
       const pos=positions[r-c.rows[0]];
       row.style.setProperty('--align',Math.max(.18,pos.align));
-      row.style.setProperty('--off',Math.min(12,Math.round(pos.distance*33))+'px');
+      row.style.setProperty('--off',Math.round(pos.delta*30)+'px');
+      const prev=positions[r-c.rows[0]-1];
+      if(prev&&pos.x-prev.x>pos.pitch+.05)row.style.marginTop=Math.min(55,Math.round((pos.x-prev.x-pos.pitch)*32))+'px';
       map.append(row);
     }
     const sel = map.querySelector('[aria-selected=true]');
@@ -649,6 +662,7 @@ export function seatPage(root, {fmtDur, onClose}) {
   // One clear answer: why this window, in plain words
   function renderTip() {
     const c = AIRCRAFT[type].cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= AIRCRAFT[type].wing[0] && chosen.row <= AIRCRAFT[type].wing[1];
+    $('.sp-plan').innerHTML=sectionPlan(type,cabin,chosen);
     const best=recommend(), pick=current(), label=x=>x.row+x.letter;
     const isBest=label(pick)===label(best);
     $('.sp-tip-icon').textContent='◎';
@@ -704,20 +718,26 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (playing) raf = requestAnimationFrame(step);
   };
 
+  if(root.isConnected)document.addEventListener('visibilitychange',()=>{
+    if(root.hidden)return;
+    if(document.hidden){playing=false;root.classList.remove('playing');cab3d?.stop();cancelAnimationFrame(raf)}
+    else if(mode==='cabin'){cab3d?.start();paint()}
+    else if(mode==='window')paint();
+  });
   let painting = false, again = false;
   async function paint() {
     if (painting) { again = true; return; }
     painting = true;
     const t = AIRCRAFT[type], c = t.cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= t.wing[0] && chosen.row <= t.wing[1];
     const st = stateAt(trip, time);
-    const update = () => { if (!playing && !root.hidden && mode!=='aircraft') paint(); };
+    const update = () => { if (!playing && !root.hidden && !document.hidden && mode!=='aircraft') paint(); };
     if (mode === 'window') {
       const md = cabinMood({sunAlt: st.sun.alt, ground: st.ground, alt: st.alt}), port = $('.sp-port');
       port.style.setProperty('--day', smooth(-6, 10, st.sun.alt).toFixed(3)); port.style.setProperty('--wash', md.wash); port.style.setProperty('--cabin', md.hemi.toFixed(2));
       if (win3d === undefined) { try { win3d = support3d() ? windowView(view3) : null; } catch (e) { console.warn(e); win3d = null; } }
       view.hidden = !!win3d; view3.hidden = !win3d;
-      if (win3d) try { await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update, cities: cities.filter(v => CITY[v.code]).map(v => ({code: v.code, lon: CITY[v.code][0] * RAD, lat: CITY[v.code][1] * RAD}))}); } catch(e){win3d=null;view.hidden=false;view3.hidden=true;}
-      if(!win3d) await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
+      if (win3d) try { await win3d.draw(st, ws, {wing, type, airline, hfov, fast: playing, onUpdate: update, cities: cities.filter(v => CITY[v.code]).map(v => ({code: v.code, lon: CITY[v.code][0] * RAD, lat: CITY[v.code][1] * RAD}))}); } catch(e){win3d=null;view.hidden=false;view3.hidden=true;}
+      if(!win3d) await paintWindow(view, st, ws, {wing, hfov, fast: playing, onUpdate: update, aspect: frame?.aspect});
     }
     else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
     const clock = clockParts(new Date(time), leg().o[3]).time + ' ' + leg().origin + ' · ' + clockParts(new Date(time), leg().d[3]).time + ' ' + leg().destination;

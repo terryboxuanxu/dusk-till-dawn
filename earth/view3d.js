@@ -589,7 +589,7 @@ export function windowView(canvas) {
     U.uSunXZ.value.set(Math.sin(sa), -Math.cos(sa));
     // camera: out of the window, a little below the horizon
     const dip = Math.acos(R / (R + h));
-    const hfov = 56 * RAD, aspect = w / hgt, vfov = 2 * Math.atan(Math.tan(hfov / 2) / aspect);
+    const hfov = (o.hfov||56) * RAD, aspect = w / hgt, vfov = 2 * Math.atan(Math.tan(hfov / 2) / aspect);
     camera.fov = vfov / RAD; camera.aspect = aspect;
     const pitch = dip + (h > 6 ? 7.5 : h > 2 ? 10 : 12) * RAD;
     camera.near = Math.max(.003, h * .04); camera.far = 6000; camera.updateProjectionMatrix();

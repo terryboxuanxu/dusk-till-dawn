@@ -170,10 +170,11 @@ function emblem(name, c, x, y, s, c2) {
 
 let serial=0;
 export function pitchFor(k){return TYPES[k].win.p}
-export function windowStations(k) {
-  const t=TYPES[k], a=[];
-  for(let x=t.doors[0]+1.25; x<=t.doors.at(-1)-1; x+=t.win.p)
-    if(!t.doors.some(d=>Math.abs(d-x)<(t.D<5?.86:1.07)/2+.32)) a.push(r2(x));
+export function windowStations(k,cabin='Y') {
+  const t=TYPES[k], a=[], upper=cabin==='J'&&t.upper;
+  const doors=upper||t.doors;
+  for(let x=doors[0]+(upper?-4:1.25); x<=doors.at(-1)+(upper?4.5:-1); x+=t.win.p)
+    if(!doors.some(d=>Math.abs(d-x)<(t.D<5?.86:1.07)/2+.32)) a.push(r2(x));
   return a;
 }
 export function profileSVG(k, code, name) {

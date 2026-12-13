@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080e17">
+<title>Flight decks · Dusk Till Dawn</title>
+<link rel="icon" href="./assets/atlantic.webp" type="image/webp">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#eff5ff;background:#070c13}
+body{margin:auto;max-width:1210px;padding:28px 4% 60px;background:radial-gradient(ellipse at 80% 10%,#162637,transparent 45%)}
+header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a,button{color:#acd8ff;font:inherit;display:inline-flex;align-items:center;min-height:44px;cursor:pointer;text-decoration:none}
+button{border:1px solid #ffffff20;border-radius:24px;background:#ffffff07;padding:5px 15px}
+button:hover,button[aria-pressed=true]{background:#ffffff1b;color:white;border-color:#ffffff52}
+button:focus-visible,a:focus-visible{outline:2px solid #acd8ff;outline-offset:4px}
+h1,h2{margin:0;letter-spacing:-.035em;line-height:1.18;font-weight:600}
+h1{font-size:clamp(32px,5.6vw,53px);margin:28px 0 8px}
+h2{font-size:clamp(21px,3.8vw,27px)}
+small,p,footer{color:#afbed1}small{font-size:13px}p{margin:8px 0 16px}
+#pick{display:flex;gap:6px;flex-wrap:wrap;margin:24px 0}
+.study{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin:12px 0 42px}
+article{border:1px solid #ffffff20;border-radius:24px;padding:18px 22px;background:linear-gradient(140deg,#ffffff0c,#0002);min-width:0}
+#nose,#full{display:flex;align-items:center;justify-content:center;min-height:220px;height:100%}
+svg{width:100%;display:block;overflow:hidden}
+#focus{display:flex;flex-direction:column}
+.links{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+#scale{padding:18px 20px 0;border-radius:24px;background:#0c1622;border:1px solid #ffffff1c}
+.track{padding:14px 0;border-bottom:1px solid #ffffff13}
+.track button{color:white;font-weight:600;padding:0 14px}
+.track .ruler{position:relative;background:repeating-linear-gradient(to right,#adcfff22 0px,transparent 1px,transparent 12.5%);margin:6px 0}
+.track svg{margin-left:-3%}
+#ticks{display:flex;justify-content:space-between;font-size:12px;color:#b6cce1}
+footer{margin-top:32px}
+@media(max-width:760px){.study{display:block}article{padding:16px;margin:14px 0}#nose,#full{min-height:0}#pick{flex-wrap:nowrap;overflow:auto;padding:6px 3px;margin:14px 0}#pick button{flex:none}#scale{padding:12px 12px 0}.track{padding:9px 0}#full{margin:16px 0}header{font-size:14px}}
+</style></head>
+<body>
+<header><a href="./index.html#earth">← Dusk Till Dawn</a><a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md" target="_blank" rel="noopener">Sources ↗</a></header>
+<h1>Flight decks</h1>
+<p>Compare the windscreen shapes and nose profiles of 13 aircraft.</p>
+<div id="pick" role="group" aria-label="Aircraft type"></div>
+<div class="study" aria-live="polite"><article><div id="nose"></div></article><article id="focus"></article></div>
+<h2>Aircraft at the same scale</h2>
+<p>Grid lines are 10 metres apart. Choose a model to inspect its flight deck.</p>
+<section id="scale"><div id="ticks"></div></section>
+<footer>Original illustrations based on manufacturer planning dimensions. Pane geometry and window spacing are estimates.</footer>
+<script type="module" src="./studies.js?v=1"></script>
+</body></html>

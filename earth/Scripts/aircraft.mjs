@@ -1,7 +1,7 @@
 // Run with Node from any directory. Dimensions and sheet URLs live in frames.js and sources.js.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
-import {profileSVG,windowStations,measures,pitchFor} from '../profile.js?v=4';
+import {profileSVG,windowStations,measures,pitchFor} from '../profile.js?v=5';
 import {sheets} from '../sources.js?v=1';
 import {AIRLINES} from '../airlines.js?v=5';
 import {LIVERIES} from '../liveries.js?v=1';
@@ -13,7 +13,7 @@ for(const k of Object.keys(measures)){
   svg=svg.replace('id="hull"','id="hull" style="fill:var(--liv-1,#f4f5f7)"');
   if(gzipSync(svg).length>60000||/NaN|undefined/.test(svg))throw Error(k);
   save('aircraft/'+k+'.svg',svg);
-  save('aircraft/'+k+'-windows.json',JSON.stringify({type:k,source:sheets[k],units:'metres from nose',estimated:true,deck:'main',pitch:pitchFor(k),centres:windowStations(k)}));
+  save('aircraft/'+k+'-windows.json',JSON.stringify({type:k,source:sheets[k],units:'metres from nose',estimated:true,deck:'main',pitch:pitchFor(k),centres:windowStations(k),upperCentres:k==='A388'?windowStations(k,'J'):undefined}));
 }
 for(const code of 'AA DL UA BA VS B6 EK QR CX SQ NH JL CA MU CZ'.split(' ')){
   const paint=LIVERIES[code];
