@@ -77,3 +77,5 @@ dialog.fullscreen{width:min(94%,1200px);max-width:94vw;background:#04070d}
 
 .nose a{margin-right:24px;min-height:44px}
 .nose p{margin-top:16px}
+
+@media(max-width:760px){.world:not(.live):before{background-image:url(./assets/atlantic-small.webp)}}
