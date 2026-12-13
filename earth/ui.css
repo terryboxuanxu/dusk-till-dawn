@@ -542,3 +542,6 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
   .seat-page,.sp-profile{animation:none;transition:none}
   .sp-map{scroll-behavior:auto}
 }
+
+.sp-back.sp-autofocus:focus{outline:none}
+.sp-recovery{color:var(--ink);font-size:15px;padding:12px 18px;background:#15304a;border-radius:14px;margin:12px 0}

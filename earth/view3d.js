@@ -51,6 +51,7 @@ function pump() {
     im.src = url;
   }
 }
+const debugCity = new URLSearchParams(location.search).get('debug') === '1';
 const EOX = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`;
 
 // A canvas that tiles are drawn into as they arrive; empty parts stay transparent so coarser layers show through.
@@ -624,7 +625,7 @@ export function windowView(canvas) {
     const amb = .02 + .5 * day; fogM.color.setRGB(amb * (.9 + .1 * sunT[0]), amb * (.92 + .08 * sunT[1]), amb);
 
     // the nearest city with a takeoff or landing view, if we are low and close
-    city.visible = false; delete canvas.dataset.buildings;
+    city.visible = false; if (debugCity) delete canvas.dataset.buildings;
     if (h < 6) for (const c of o.cities || []) {
       const d = Math.acos(Math.min(1, Math.sin(lat) * Math.sin(c.lat) + Math.cos(lat) * Math.cos(c.lat) * Math.cos(c.lon - lon))) * R;
       if (d > 70) continue;
@@ -633,7 +634,7 @@ export function windowView(canvas) {
       if (city.geometry !== e.geo) city.geometry = e.geo;
       cityMatrix(city.matrix, lat, lon, h, c.lat, c.lon); city.matrixWorldNeedsUpdate = true;
       bMat.uniforms.uNightK.value = 1 - smooth(-6, 4, st.sun.alt); city.visible = true;
-      canvas.dataset.buildings = e.geo.userData.count;
+      if (debugCity) canvas.dataset.buildings = e.geo.userData.count;
       break;
     }
     renderer.clear(); renderer.render(scene, camera);
