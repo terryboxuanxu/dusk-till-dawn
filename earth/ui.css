@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&display=swap');
 /* Dusk Till Dawn — dark, clean, frosted glass */
 :root{
   --bg:#020305;
@@ -545,3 +544,18 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 
 .sp-back.sp-autofocus:focus{outline:none}
 .sp-recovery{color:var(--ink);font-size:15px;padding:12px 18px;background:#15304a;border-radius:14px;margin:12px 0}
+
+body.seat-open{overflow:hidden}body.seat-open #planner{visibility:hidden}
+
+.sp-compare{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#bfdaff}
+.sp-compare button{min-height:36px;border-radius:17px;padding:6px 12px;background:#243349;color:white;font:inherit}
+.sp-compare button:disabled{opacity:.45}.sp-compare summary{cursor:pointer;padding:9px}
+.sp-seatrow:not(.sp-colhead) .sp-rn{position:relative}
+.sp-seatrow:not(.sp-colhead) .sp-rn:after{content:'';position:absolute;top:var(--off);right:-2px;width:3px;height:11px;background:#90ceff;border-radius:3px;opacity:var(--align)}
+.sp-seatrow:not(.sp-colhead) .sp-rn:last-child:after{right:auto;left:-2px}
+
+.sp-walk{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:4;white-space:nowrap}
+.sp-walk button{font-size:13px;padding:0 16px;min-height:44px;border-radius:28px;color:white;background:#101927d9}
+.sp-stage .sp-hint{bottom:70px;font-size:12px;max-width:94%;white-space:normal;text-align:center;pointer-events:none}
+.sp-cabin3d{touch-action:none}
+@media(max-width:450px){.sp-walk button{padding:0 11px}.sp-stage .sp-hint{width:max-content}}

@@ -1,4 +1,4 @@
-import {calibrate, brow, glazing, surface, measures} from './frames.js?v=2';
+import {calibrate, brow, glazing, surface, measures} from './frames.js?v=3';
 export {measures};
 // Side views of each aircraft type, drawn to scale from published dimensions, in a simplified version of the airline's livery.
 // Units are metres; x runs from the nose (0) to the tail, y down from the fuselage centreline.
@@ -169,6 +169,7 @@ function emblem(name, c, x, y, s, c2) {
 }
 
 let serial=0;
+export function pitchFor(k){return TYPES[k].win.p}
 export function windowStations(k) {
   const t=TYPES[k], a=[];
   for(let x=t.doors[0]+1.25; x<=t.doors.at(-1)-1; x+=t.win.p)
@@ -259,7 +260,7 @@ export function profileSVG(k, code, name) {
   if (e.outer) engines += pylon(e.outer.x, e.outer.y) + engine(e, e.outer.x, e.outer.y, liv, id, 1);
 
   const x0 = -.03 * t.length, vw = 1.06 * t.length, vTop = tipY - .1 * t.H, vH = ground - vTop + .22 * t.H;
-  return `<svg viewBox="${r2(x0)} ${r2(vTop)} ${r2(vw)} ${r2(vH)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(name || 'Unbranded')} ${k} side view, simplified livery">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(x0)} ${r2(vTop)} ${r2(vw)} ${r2(vH)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(name || 'Unbranded')} ${k} side view, simplified livery">
 <defs>
   ${metal.defs}
   <linearGradient id="${id}sh" gradientUnits="userSpaceOnUse" x1="0" y1="${r2(-r)}" x2="0" y2="${r2(r)}">
@@ -280,13 +281,13 @@ export function profileSVG(k, code, name) {
 </defs>
 <ellipse cx="${r2(L * .5)}" cy="${r2(ground + .05)}" rx="${r2(L * .46)}" ry="${r2(D * .16)}" fill="#000" opacity=".28" filter="url(#${id}blur)"/>
 <g id="${id}pl">
-  <path d="${G.fin}" fill="${tailFill}"/><g clip-path="url(#${id}tc)">${tailArt}<path d="${G.fin}" fill="url(#${id}fin)"/>
+  <path data-layer="livery-tail" d="${G.fin}" fill="${tailFill}"/><g clip-path="url(#${id}tc)">${tailArt}<path d="${G.fin}" fill="url(#${id}fin)"/>
     <path d="M${P([FIN(.7, 1.05)])}L${P([FIN(.68, .03)])}" stroke="rgba(0,0,0,.18)" stroke-width=".04"/></g>
   <g data-layer="gear">${gearMain}${metal.gear}</g>
   ${metal.antenna}
   <path data-layer="hull" d="${G.outline}" fill="${liv.body}"/>
-  <g clip-path="url(#${id}fc)">${fus.join('')}${seams}${metal.seams}${titles}<g fill="url(#${id}win)">${wins.join('')}</g>${doorsSVG.join('')}${metal.ports}${cockpit}
-    <rect x="${r2(x0)}" y="${r2(-r * 1.05)}" width="${r2(vw)}" height="${r2(2.13 * r)}" data-layer="shade" fill="url(#${id}gloss)"/><rect x="0" y="${r2(-r * 1.2)}" width="${r2(L)}" height="${r2(2.6 * r)}" fill="url(#${id}len)"/></g>
+  <g clip-path="url(#${id}fc)"><g data-layer="livery-body">${fus.join('')}</g><g data-layer="details">${seams}${metal.seams}${titles}<g fill="url(#${id}win)">${wins.join('')}</g>${doorsSVG.join('')}${metal.ports}${cockpit}</g>
+    <rect x="${r2(x0)}" y="${r2(-r * 1.05)}" width="${r2(vw)}" height="${r2(2.13 * r)}" data-layer="shade" fill="url(#${id}gloss)"/><rect data-layer="highlights" x="0" y="${r2(-r * 1.2)}" width="${r2(L)}" height="${r2(2.6 * r)}" fill="url(#${id}len)"/></g>
   <polygon points="${P(stab)}" fill="url(#${id}w)"/>
   <rect x="${gr.n-.8}" y="${G.bot(gr.n)-.11}" width="1.1" height=".41" rx=".07" fill="url(#${id}steel)"/>
   ${ns.join('')}

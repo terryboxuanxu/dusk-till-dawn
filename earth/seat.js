@@ -2,83 +2,23 @@
 // Aircraft and cabin layouts are generic, typical configurations: no free source says
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
 import {sunVector, clockParts} from './solar.js';
-import {tripState} from './route.js?v=metal1';
-import {AIRLINES, CITY, operatorsFor, typeFor} from './airlines.js?v=5';
-import {profileSVG, measures} from './profile.js?v=3';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=6';
+import {tripState} from './journey.js?v=1';
+import {AIRLINES, CITY} from './airlines.js?v=5';
+import {profileSVG, pitchFor} from './profile.js?v=4';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=7';
 import {windowView, webglOK} from './view3d.js?v=5';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
-export const AIRCRAFT = {
-  B738: {name: 'Boeing 737-800', short: '737-800', body: 'narrow', range: 5400, length: 39.5, span: 35.8, engines: 'CFM56-7B',
-    cabins: {J: {rows: [1, 4], layout: '2-2'}, Y: {rows: [7, 32], layout: '3-3'}}, wing: [11, 17]},
-  B38M: {name: 'Boeing 737 MAX 8', short: '737 MAX 8', body: 'narrow', range: 6500, length: 39.5, span: 35.9, engines: 'CFM LEAP-1B',
-    cabins: {J: {rows: [1, 4], layout: '2-2'}, Y: {rows: [7, 32], layout: '3-3'}}, wing: [11, 17]},
-  A20N: {name: 'Airbus A320neo', short: 'A320neo', body: 'narrow', range: 6300, length: 37.6, span: 35.8, engines: 'CFM LEAP-1A or PW1100G',
-    cabins: {J: {rows: [1, 3], layout: '2-2'}, Y: {rows: [5, 30], layout: '3-3'}}, wing: [10, 16]},
-  A21N: {name: 'Airbus A321neo', short: 'A321neo', body: 'narrow', range: 7400, length: 44.5, span: 35.8, engines: 'CFM LEAP-1A or PW1100G',
-    cabins: {J: {rows: [1, 4], layout: '2-2'}, Y: {rows: [7, 36], layout: '3-3'}}, wing: [14, 21]},
-  A330: {name: 'Airbus A330-300', short: 'A330-300', body: 'wide', range: 11750, length: 63.7, span: 60.3, engines: 'Trent 700 or CF6',
-    cabins: {J: {rows: [1, 7], layout: '1-2-1'}, Y: {rows: [15, 44], layout: '2-4-2'}}, wing: [22, 29]},
-  B788: {name: 'Boeing 787-8', short: '787-8', body: 'wide', range: 13500, length: 56.7, span: 60.1, engines: 'GEnx-1B or Trent 1000',
-    cabins: {J: {rows: [1, 6], layout: '1-2-1'}, Y: {rows: [15, 36], layout: '3-3-3'}}, wing: [18, 24]},
-  B789: {name: 'Boeing 787-9', short: '787-9', body: 'wide', range: 14000, length: 62.8, span: 60.1, engines: 'GEnx-1B or Trent 1000',
-    cabins: {J: {rows: [1, 8], layout: '1-2-1'}, Y: {rows: [20, 44], layout: '3-3-3'}}, wing: [24, 31]},
-  B78X: {name: 'Boeing 787-10', short: '787-10', body: 'wide', range: 11700, length: 68.3, span: 60.1, engines: 'GEnx-1B or Trent 1000',
-    cabins: {J: {rows: [1, 9], layout: '1-2-1'}, Y: {rows: [20, 50], layout: '3-3-3'}}, wing: [26, 33]},
-  A359: {name: 'Airbus A350-900', short: 'A350-900', body: 'wide', range: 15000, length: 66.8, span: 64.8, engines: 'Trent XWB-84',
-    cabins: {J: {rows: [1, 10], layout: '1-2-1'}, Y: {rows: [15, 44], layout: '3-3-3'}}, wing: [22, 30]},
-  A35K: {name: 'Airbus A350-1000', short: 'A350-1000', body: 'wide', range: 16100, length: 73.8, span: 64.8, engines: 'Trent XWB-97',
-    cabins: {J: {rows: [1, 12], layout: '1-2-1'}, Y: {rows: [20, 52], layout: '3-3-3'}}, wing: [28, 36]},
-  B77W: {name: 'Boeing 777-300ER', short: '777-300ER', body: 'wide', range: 13650, length: 73.9, span: 64.8, engines: 'GE90-115B',
-    cabins: {F: {rows: [1, 2], layout: '1-2-1'}, J: {rows: [5, 12], layout: '1-2-1'}, Y: {rows: [30, 56], layout: '3-4-3'}}, wing: [33, 41]},
-  A388: {name: 'Airbus A380-800', short: 'A380', body: 'double', range: 14800, length: 72.7, span: 79.8, engines: 'Trent 900 or GP7200',
-    cabins: {F: {rows: [1, 3], layout: '1-2-1'}, J: {rows: [6, 17], layout: '1-2-1', note: 'Upper deck'}, Y: {rows: [40, 72], layout: '3-4-3'}}, wing: [52, 61]}
-};
-AIRCRAFT.A339={...AIRCRAFT.A330,name:'Airbus A330-900',short:'A330-900',engines:'Trent 7000'};
-for (const [k,dims] of Object.entries(measures)) Object.assign(AIRCRAFT[k],dims);
-const CABIN = {F: 'First', J: 'Business', Y: 'Economy'};
-const LETTERS = {'2-2': ['AC', 'DF'], '3-3': ['ABC', 'DEF'], '1-2-1': ['A', 'EF', 'K'], '3-3-3': ['ABC', 'DEF', 'GHK'], '3-4-3': ['ABC', 'DEFG', 'HJK'], '2-4-2': ['AC', 'DEFG', 'HK']};
-
-export function suggestType(trip) {
-  const km = Math.max(...trip.legs.map(l => l.km));
-  return km < 5200 ? 'A21N' : km < 8500 ? 'B789' : km < 11000 ? 'A359' : 'B77W';
-}
-const seatsOf = layout => LETTERS[layout];
-const windowLetters = layout => { const g = seatsOf(layout); return [g[0][0], g.at(-1).at(-1)]; };
-const sideOf = (letter, layout) => { const [l, r] = windowLetters(layout); return letter === l ? 'left' : letter === r ? 'right' : null; };
-
+import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=1';
+import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=1';
+export {AIRCRAFT, suggestType, cityViews};
 // ---------- sun & moon in the aircraft's frame ----------
 function frame(lon, lat) {
   const cl = Math.cos(lat), sl = Math.sin(lat), co = Math.cos(lon), so = Math.sin(lon);
   return {up: [cl * co, sl, cl * so], east: [-so, 0, co], north: [-sl * co, cl, -sl * so]};
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-function bearing(a, b) {
-  const dl = b.lon - a.lon;
-  return Math.atan2(Math.sin(dl) * Math.cos(b.lat), Math.cos(a.lat) * Math.sin(b.lat) - Math.sin(a.lat) * Math.cos(b.lat) * Math.cos(dl)) / RAD;
-}
-// Slower near the airports, so takeoff and landing stay close to the city; faster in the cruise.
-const warps = new WeakMap();
-function warp(leg, t) {
-  let w = warps.get(leg);
-  if (!w) {
-    const D = leg.minutes, n = 240, acc = [0];
-    for (let i = 1; i <= n; i++) {
-      const m = (i - .5) / n * D, g = D - m;
-      acc.push(acc[i - 1] + Math.max(.04, Math.min(1, .28 + .72 * (m - .5) / 16, .28 + .72 * g / 18)));
-    }
-    w = acc.map(v => v / acc[n]); warps.set(leg, w);
-  }
-  const x = Math.max(0, Math.min(1, t)) * (w.length - 1), i = Math.min(w.length - 2, Math.floor(x));
-  return w[i] + (w[i + 1] - w[i]) * (x - i);
-}
-// Height above ground in km: climb about 450 m a minute, descend on a long 3° approach.
-function altitude(leg, t) {
-  const m = t * leg.minutes, g = (1 - t) * leg.minutes;
-  return Math.max(.05, Math.min(CRUISE, .45 * (m - .6), .32 * (g - .3)));
-}
 export function stateAt(trip, time) {
   const s = tripState(trip, time), leg = trip.legs[s.leg];
   const t = s.t, f0 = warp(leg, t), here = leg.at(f0);
@@ -94,35 +34,6 @@ export function stateAt(trip, time) {
   const ground = s.waiting || t <= 0 || t >= 1;
   return {leg: s.leg, t, lon: here.lon, lat: here.lat, heading, sun, moon, ground, waiting: s.waiting, alt: ground ? .05 : altitude(leg, t)};
 }
-const hav = (a, b) => 2 * R * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) / 2) ** 2 + Math.cos(a.lat) * Math.cos(b.lat) * Math.sin((b.lon - a.lon) / 2) ** 2));
-// Which side faces the city just after takeoff and just before landing, and when it is best in view.
-export function cityViews(trip) {
-  const out = [];
-  const look = (leg, code, from, to, kind) => {
-    const c = CITY[code]; if (!c) return;
-    const city = {lon: c[0] * RAD, lat: c[1] * RAD};
-    let best = null;
-    for (let m = from; m <= to; m += .25) {
-      const t = kind === 'takeoff' ? m / leg.minutes : 1 - m / leg.minutes;
-      if (t <= 0 || t >= 1) continue;
-      const f0 = warp(leg, t), p = leg.at(f0), alt = altitude(leg, t);
-      const hd = bearing(leg.at(Math.max(0, f0 - .004)), leg.at(Math.min(1, f0 + .004)));
-      const d = Math.max(.3, hav(p, city)), rel = ((bearing(p, city) - hd + 540) % 360) - 180;
-      const side = rel >= 0 ? 'right' : 'left', off = Math.abs(Math.abs(rel) - 90), dep = Math.atan2(alt, d) / RAD;
-      // in the frame: no more than ~45° fore or aft of the window, and below the horizon but not under the wing
-      const score = d * (1 + Math.max(0, off - 40) / 15) * (dep > 45 ? 3 : 1) * (dep < 1.5 ? 2 : 1);
-      if (off > 55 || dep < 1) continue;
-      if (!best || score < best.score) best = {score, side, d, time: leg.departure + t * (leg.arrival - leg.departure), code, kind};
-    }
-    if (best && best.d < 45) out.push(best);
-  };
-  trip.legs.forEach((leg, i) => {
-    look(leg, leg.origin, 1.2, 12, 'takeoff');
-    look(leg, leg.destination, 1.2, 16, 'landing');
-  });
-  return out;
-}
-
 // ---------- textures for the view below ----------
 // Whole-globe NASA textures for the far ground, NASA 500 m tiles for night lights nearby, and
 // Sentinel-2 cloudless (10 m, EOX, CC BY 4.0) for daylight ground near the aircraft.
@@ -441,8 +352,13 @@ export function seatPage(root, {fmtDur, onClose}) {
     </div>
     <div class="sp-profile"></div><p class="sp-credit"></p>
     <button type="button" class="primary sp-enter">Look inside the cabin</button>
-    <canvas class="sp-cabin3d" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
+    <canvas class="sp-cabin3d" tabindex="0" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
     <p class="sp-hint" hidden>Drag to look around · choose a window</p>
+    <div class="sp-walk" hidden>
+      <button class="metal" data-step="-1" aria-label="Walk toward the front">↑ Front</button>
+      <button class="metal" data-step="0" aria-label="Return to chosen seat">My seat</button>
+      <button class="metal" data-step="1" aria-label="Walk toward the back">Back ↓</button>
+    </div>
     <div class="sp-windowview" hidden>
       <button type="button" class="chip metal sp-wclose">Back to the cabin</button>
       <div class="sp-port"><canvas class="sp-view" aria-hidden="true"></canvas></div>
@@ -465,10 +381,11 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="segmented sp-cabins" role="radiogroup" aria-label="Cabin"></div>
       <div class="sp-legend"><span><i class="lg win"></i>Window seat</span><span><i class="lg sun"></i>Sunrise / sunset side</span><span><i class="lg city"></i>City view</span><span><i class="lg wingk"></i>Over the wing</span></div>
       <div class="sp-cityside"></div>
+      <div class="sp-compare"></div>
       <div class="sp-map" role="grid" aria-label="Seats. Only window seats can be chosen."></div>
     </section>
   </div>
-  <p class="note sp-credits">Airlines on each route come from Wikipedia’s airport pages (December 2026); schedules and the aircraft on a given day are not checked. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away; city buildings © OpenStreetMap contributors (ODbL), via the Overpass API. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
+  <p class="note sp-credits">Sources include BTS T-100 and Wikipedia airport pages (December 2026). Check scheduled flights and actual seat maps with the airline. Aircraft are drawn to scale from published dimensions, in simplified versions of each airline’s livery; names and marks belong to their owners. Cabins are 3D models of typical layouts. Window view: Sentinel-2 cloudless 2016 by EOX (Copernicus data, CC BY 4.0) near the aircraft, NASA Blue Marble and Black Marble farther away; city buildings © OpenStreetMap contributors (ODbL), via the Overpass API. Takeoff and landing follow a straight line; real departures turn, so the city may appear on the other side.</p>`;
   $('.sp-back').onclick = () => onClose();
   const view = $('.sp-view');
   // the WebGL view (falls back to the 2D painting where WebGL 2 is missing)
@@ -528,43 +445,50 @@ export function seatPage(root, {fmtDur, onClose}) {
   const layout = () => AIRCRAFT[type].cabins[cabin].layout;
 
   // ---------- choices ----------
-  function preferredSide() {
-    let v = 0;
-    for (const c of cities) v += c.side === 'right' ? 1 : -1;
-    const sunSide = seat.events.find(e => e.leg === undefined || e.leg === legIx)?.side || seat.daySide;
-    if (sunSide) v += sunSide === 'right' ? .5 : -.5;
-    return v > 0 ? 'right' : v < 0 ? 'left' : (sunSide || 'left');
-  }
-  function recommend() {
-    const c = AIRCRAFT[type].cabins[cabin], [l, r] = windowLetters(c.layout), w = AIRCRAFT[type].wing;
-    let row = Math.round((c.rows[0] + c.rows[1]) / 2);
-    if (row >= w[0] && row <= w[1]) row = Math.max(c.rows[0], w[0] - 3);
-    return {row, letter: preferredSide() === 'right' ? r : l};
-  }
-  function bestSide() { return seat.events[0]?.side || (seat.dayShare > .08 ? seat.daySide : null); }
+  let expanded=false, savedSeats=[];
+  function recommend() { return chooseSeat(leg(),type,cabin); }
+  const current=()=>scoreSeat(leg(),type,cabin,chosen.row,chosen.letter);
+  function bestSide(){return leg().light.events.find(e=>e.visible)?.side||leg().light.daySide}
   function pickLeg(i) {
-    legIx = i;
-    const km = leg().km;
-    carriers = operatorsFor(leg().origin, leg().destination).filter(a => AIRLINES[a].fleet.some(t => AIRCRAFT[t].range >= km));
-    if (!carriers.includes(airline)) airline = carriers[0] || null;
+    legIx=i; carriers=airlinesFor(leg());
+    if(!carriers.includes(airline))airline=carriers[0]||null;
+    cities=cityViews({legs:[leg()]});
+    leg().light ||= {...seat,events:seat.events.filter(e=>e.leg===legIx),cities};
     pickAirline(airline);
-    cities = cityViews(trip).filter(v => trip.legs[legIx].origin === v.code && v.kind === 'takeoff' || trip.legs[legIx].destination === v.code && v.kind === 'landing');
   }
-  function fleetFor(a) {
-    const fleet = a ? AIRLINES[a].fleet : [suggestType({legs:[leg()]})];
-    const candidates = fleet.flatMap(t=>t==='A330' ? ['A330','A339'] : [t]).filter(t=>AIRCRAFT[t].range>=leg().km);
-    return candidates.length ? candidates : ['A35K'];
-  }
+  function fleetFor(a){return fleetOptions(leg(),a)}
   function pickAirline(a) {
-    airline = a;
-    const fleet = fleetFor(a);
-    if (!fleet.includes(type)) type = typeFor(fleet, {legs: [leg()]}, AIRCRAFT, suggestType({legs: [leg()]}));
-    if (!AIRCRAFT[type].cabins[cabin]) cabin = 'Y';
+    airline=a; expanded=false;
+    type=fleetFor(a)[0];
+    if(!AIRCRAFT[type].cabins[cabin])cabin='Y';
   }
 
   // ---------- stage ----------
+  let canRender;
+  const support3d=()=>canRender??=webglOK();
+  function walk(step){
+    if(mode!=='cabin'||!cab3d)return;
+    if(!step){
+      cab3d.focus(chosen.row,sideOf(chosen.letter,layout()));
+      $('.sp-hint').textContent='Seat '+chosen.row+chosen.letter+' · Drag to look around';
+    }else{
+      const current=cab3d.walk(step);
+      $('.sp-hint').textContent='Row '+current+' · Drag to look around';
+    }
+  }
+  for(const b of root.querySelectorAll('[data-step]'))b.onclick=()=>walk(+b.dataset.step);
+  $('.sp-cabin3d').onkeydown=e=>{
+    const steps={ArrowUp:-1,w:-1,W:-1,ArrowDown:1,s:1,S:1,Home:0};
+    if(Object.hasOwn(steps,e.key)){e.preventDefault();walk(steps[e.key])}
+  };
   function setMode(m) {
+    $('.sp-walk').hidden=m!=='cabin'||!support3d();
+    $('.sp-hint').textContent='Drag to look around · choose a window';
     mode = m;
+    const loc=new URL(location.href);
+    loc.searchParams.set('view',mode);
+    history.replaceState(null,'',loc);
+
     root.dataset.mode = m;
     for (const b of root.querySelectorAll('.sp-tabs button')) b.setAttribute('aria-checked', String(b.dataset.mode === m));
     $('.sp-profile').hidden = $('.sp-credit').hidden = $('.sp-enter').hidden = m !== 'aircraft';
@@ -572,9 +496,27 @@ export function seatPage(root, {fmtDur, onClose}) {
     $('.sp-windowview').hidden = m !== 'window';
     if (m !== 'window') { playing = false; root.classList.remove('playing'); }
     if (m === 'aircraft') { cab3d?.stop(); return; }
-    if (!cab3d) { cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d)}); cab3d.setWindow({shade: shadeF, tint}); }
-    buildCabin(); cab3d.start();
-    if (m === 'cabin') cab3d.focus(chosen.row, sideOf(chosen.letter, layout()));
+    if (m === 'window') { cab3d?.stop();$('.sp-cabin3d').hidden=true;paint();return; }
+    if (!cab3d && !support3d()){
+      $('.sp-cabin3d').hidden=true;
+      if(m==='cabin'){
+        $('.sp-hint').textContent='Cabin 3D needs hardware acceleration. Try Window view in 2D.';
+        return;
+      }
+    }
+    if (!cab3d && canRender) {
+      try {
+        cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d)});
+        cab3d.setWindow({shade: shadeF, tint});
+      } catch {
+        canRender=false;cab3d=null;
+        $('.sp-walk').hidden=$('.sp-cabin3d').hidden=true;
+        $('.sp-hint').textContent='3D is unavailable. Try Window view in 2D.';
+        return;
+      }
+    }
+    buildCabin(); cab3d?.start();
+    if (m === 'cabin') cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()));
     paint();
   }
   root.querySelectorAll('.sp-tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
@@ -589,8 +531,8 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (key === built) return;
     built = key;
     const t = AIRCRAFT[type], c = t.cabins[cabin];
-    cab3d.build({type, body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
-    cab3d.focus(chosen.row, sideOf(chosen.letter, c.layout), false);
+    cab3d.build({type, pitchW:pitchFor(type), body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
+    cab3d?.focus(chosen.row, sideOf(chosen.letter, c.layout), false);
   }
   function openWindow(d) {
     const c = AIRCRAFT[type].cabins[cabin], [l, r] = windowLetters(c.layout);
@@ -618,16 +560,25 @@ export function seatPage(root, {fmtDur, onClose}) {
   function renderAircraft() {
     const t = AIRCRAFT[type];
     const al = $('.sp-airlines'); al.replaceChildren();
-    for (const k of carriers) al.append(option(AIRLINES[k].name, fleetFor(k).map(x => AIRCRAFT[x].short).join(' · '), k === airline, () => { pickAirline(k); chosen = recommend(); renderAll(); }));
+    for (const k of carriers) al.append(option(AIRLINES[k].name, leg().flights?.[k] ? 'BTS history' : 'Directory · Dec 2026', k === airline, () => { pickAirline(k); chosen = recommend(); renderAll(); }));
     if (!carriers.length) al.textContent = 'No mainline jet operator in our data for this leg.';
     const types = $('.sp-types'); types.replaceChildren();
-    const typical = typeFor(fleetFor(airline), {legs: [leg()]}, AIRCRAFT, suggestType({legs: [leg()]}));
-    for (const k of fleetFor(airline)) types.append(option(AIRCRAFT[k].short, k === typical ? 'Likely' : Object.keys(AIRCRAFT[k].cabins).map(c => CABIN[c]).join(' · '), k === type, () => { type = k; if (!AIRCRAFT[type].cabins[cabin]) cabin = 'Y'; chosen = recommend(); renderAll(); }));
+    const all=fleetFor(airline);
+    const shown=expanded?all:[...new Set([type,...all])].slice(0,2);
+    for (const k of shown) {
+      const h=leg().flights?.[airline], n=h?.[3].find(x=>x[0]===k)?.[1];
+      types.append(option(AIRCRAFT[k].short,n?Math.round(n/h[2]*100)+'% · BTS':'Sample', k===type,()=>{
+        type=k; if(!AIRCRAFT[type].cabins[cabin])cabin='Y'; chosen=recommend(); renderAll();
+      }));
+    }
+    if(all.length>2){
+      const more=option(expanded?'Show fewer':'More aircraft','Simulation',false,()=>{expanded=!expanded;renderAircraft()});
+      more.removeAttribute('role');more.removeAttribute('aria-checked');types.append(more);
+    }
     const seats = Object.values(t.cabins).reduce((n, c) => n + (c.rows[1] - c.rows[0] + 1) * seatsOf(c.layout).join('').length, 0);
     $('.sp-specs').innerHTML = [['Type', t.name], ['Length', t.length + ' m'], ['Wingspan', t.span + ' m'], ['Range', '~' + t.range.toLocaleString('en-US') + ' km'], ['Engines', t.engines], ['Seats here', seats + ' in ' + Object.keys(t.cabins).length + ' cabins']]
       .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-    $('.sp-typical').textContent = (airline ? AIRLINES[airline].name + ' flies ' + leg().origin + '–' + leg().destination + ' nonstop. ' : '')
-      + 'Types shown are in its fleet and can fly ' + Math.round(leg().km).toLocaleString('en-US') + ' km; the one on your day may differ. Cabin layouts are typical.';
+    $('.sp-typical').textContent=evidence(leg(),airline,type)+' Typical layout. Confirm the aircraft and seat with the airline.';
     renderProfile(); renderPort();
   }
   function renderCabin() {
@@ -645,8 +596,10 @@ export function seatPage(root, {fmtDur, onClose}) {
     map.append(head);
     const cs = $('.sp-cityside'); cs.replaceChildren();
     for (const v of cities) { const s = document.createElement('p'); s.className = 'sp-sunside city ' + v.side; s.textContent = (v.kind === 'takeoff' ? '▲ Takeoff · ' : '▼ Landing · ') + cityName(v.code) + ' on the ' + v.side; cs.append(s); }
-    if (side) { const s = document.createElement('p'); s.className = 'sp-sunside ' + side; s.textContent = (seat.events[0] ? (seat.events[0].kind === 'sunrise' ? '☀︎ Sunrise' : '☾ Sunset') : '☀︎ Sun') + ' on the ' + side; map.append(s); }
+    const first=leg().light.events.find(e=>e.visible);
+    if (side) { const s = document.createElement('p'); s.className = 'sp-sunside ' + side; s.textContent = (first ? (first.kind === 'sunrise' ? '☀︎ Sunrise' : '☾ Sunset') : '☀︎ Sun') + ' on the ' + side; map.append(s); }
     if (c.note) { const s = document.createElement('p'); s.className = 'sp-deck'; s.textContent = c.note; map.append(s); }
+    const positions=placement(type,cabin);
     for (let r = c.rows[0]; r <= c.rows[1]; r++) {
       const row = document.createElement('div'); row.className = 'sp-seatrow'; row.setAttribute('role', 'row');
       const wing = r >= t.wing[0] && r <= t.wing[1];
@@ -666,6 +619,13 @@ export function seatPage(root, {fmtDur, onClose}) {
           b.textContent = l; b.title = id + ' · ' + ws + ' window' + (wing ? ' · over the wing' : '');
           b.setAttribute('aria-label', 'Seat ' + b.title);
           b.setAttribute('aria-selected', String(chosen.row === r && chosen.letter === l));
+          b.onkeydown = ev => {
+            const keys={ArrowUp:-2,ArrowDown:2,ArrowLeft:ws==='right'?-1:0,ArrowRight:ws==='left'?1:0};
+            if(!(ev.key in keys))return;
+            ev.preventDefault();
+            const cells=Array.from(map.querySelectorAll('button.win'));
+            cells[cells.indexOf(b)+keys[ev.key]]?.focus();
+          };
           b.onclick = () => {
             chosen = {row: r, letter: l}; renderCabin(); showStage();
             if (mode === 'aircraft') setMode('cabin');
@@ -677,6 +637,9 @@ export function seatPage(root, {fmtDur, onClose}) {
         row.append(grp);
       });
       row.append(rn());
+      const pos=positions[r-c.rows[0]];
+      row.style.setProperty('--align',Math.max(.18,pos.align));
+      row.style.setProperty('--off',Math.min(12,Math.round(pos.distance*33))+'px');
       map.append(row);
     }
     const sel = map.querySelector('[aria-selected=true]');
@@ -686,19 +649,28 @@ export function seatPage(root, {fmtDur, onClose}) {
   // One clear answer: why this window, in plain words
   function renderTip() {
     const c = AIRCRAFT[type].cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= AIRCRAFT[type].wing[0] && chosen.row <= AIRCRAFT[type].wing[1];
-    const why = [];
-    for (const v of cities) if (v.side === ws) why.push((v.kind === 'takeoff' ? 'Takeoff over ' : 'Landing into ') + cityName(v.code));
-    const evs = seat.events.filter(e => (e.leg === undefined || e.leg === legIx) && e.side === ws);
-    for (const e of evs) why.push(e.kind === 'sunrise' ? 'sunrise on this side' : 'sunset on this side');
-    const other = seat.events.filter(e => (e.leg === undefined || e.leg === legIx) && e.side && e.side !== ws);
-    for (const e of other) why.push((e.kind === 'sunrise' ? 'sunrise' : 'sunset') + ' is on the ' + e.side);
-    if (!evs.length && !other.length && seat.daySide) why.push(seat.daySide === ws ? 'the sunny side' : 'the shady side, less glare');
-    if (!evs.length && !seat.daySide && seat.dayShare < .1) why.push('city lights at night');
-    const best = ws === preferredSide();
-    $('.sp-tip-icon').textContent = evs.length ? (evs[0].kind === 'sunrise' ? '☀︎' : '☾') : cities.some(v => v.side === ws) ? '◎' : '✦';
-    $('.sp-tip-text b').textContent = (best ? 'Best seat · ' : 'Your seat · ') + chosen.row + chosen.letter + ', ' + ws + ' window';
-    const w = why.join(' · ');
-    $('.sp-tip-text span').textContent = (w ? w[0].toUpperCase() + w.slice(1) : 'Pick any window on the map') + (wing ? ' · over the wing' : '') + (best ? '' : ' · the ' + preferredSide() + ' side sees more');
+    const best=recommend(), pick=current(), label=x=>x.row+x.letter;
+    const isBest=label(pick)===label(best);
+    $('.sp-tip-icon').textContent='◎';
+    $('.sp-tip-text b').textContent=(isBest?'Best seat · ':'Your seat · ')+label(pick)+' · '+ws+' window';
+    $('.sp-tip-text span').textContent=[pick.reason==='city view'?cityName(pick.city.code)+' on '+ws:pick.reason,wing?'over wing':'clear of wing',pick.offset+' cm window offset est.',pick.score+'/100'].join(' · ');
+    const key=[legIx,airline,type,cabin].join('/');
+    savedSeats=savedSeats.filter(x=>x.key===key);
+    const box=$('.sp-compare'); box.replaceChildren();
+    const action=(txt,fn)=>{const b=document.createElement('button'); b.textContent=txt;b.onclick=fn;box.append(b);return b};
+    const go=x=>{chosen=x;renderCabin();if(mode==='cabin')cab3d?.focus(x.row,x.side);paint()};
+    if(!isBest)action('Best · '+label(best),()=>go(best));
+    const saved=savedSeats.find(x=>label(x)===label(pick));
+    const add=action((saved?'Remove ':'Compare ')+label(pick),()=>{
+      if(saved)savedSeats.splice(savedSeats.indexOf(saved),1);
+      else if(savedSeats.length<3)savedSeats.push({...pick,key});
+      renderTip();
+    });
+    add.disabled=!saved&&savedSeats.length>=3;
+    for(const x of savedSeats) action(label(x)+' · '+x.score+' pts · '+x.offset+' cm · '+(x.wing?'wing':x.reason),()=>go(x));
+    const how=document.createElement('details');
+    how.innerHTML='<summary>Window score · est.</summary>View preference 45, clear of wing 25, estimated window alignment 20 and distance from cabin ends 10. Brighter side marks mean closer alignment. Typical row spacing and window positions vary by operator. Choose up to three seats to compare.';
+    box.append(how);
   }
 
   // ---------- time ----------
@@ -738,14 +710,14 @@ export function seatPage(root, {fmtDur, onClose}) {
     painting = true;
     const t = AIRCRAFT[type], c = t.cabins[cabin], ws = sideOf(chosen.letter, c.layout) || 'left', wing = chosen.row >= t.wing[0] && chosen.row <= t.wing[1];
     const st = stateAt(trip, time);
-    const update = () => { if (!playing && !root.hidden) paint(); };
+    const update = () => { if (!playing && !root.hidden && mode!=='aircraft') paint(); };
     if (mode === 'window') {
       const md = cabinMood({sunAlt: st.sun.alt, ground: st.ground, alt: st.alt}), port = $('.sp-port');
       port.style.setProperty('--day', smooth(-6, 10, st.sun.alt).toFixed(3)); port.style.setProperty('--wash', md.wash); port.style.setProperty('--cabin', md.hemi.toFixed(2));
-      if (win3d === undefined) { try { win3d = webglOK() ? windowView(view3) : null; } catch (e) { console.warn(e); win3d = null; } }
+      if (win3d === undefined) { try { win3d = support3d() ? windowView(view3) : null; } catch (e) { console.warn(e); win3d = null; } }
       view.hidden = !!win3d; view3.hidden = !win3d;
-      if (win3d) await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update, cities: cities.filter(v => CITY[v.code]).map(v => ({code: v.code, lon: CITY[v.code][0] * RAD, lat: CITY[v.code][1] * RAD}))});
-      else await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
+      if (win3d) try { await win3d.draw(st, ws, {wing, type, airline, fast: playing, onUpdate: update, cities: cities.filter(v => CITY[v.code]).map(v => ({code: v.code, lon: CITY[v.code][0] * RAD, lat: CITY[v.code][1] * RAD}))}); } catch(e){win3d=null;view.hidden=false;view3.hidden=true;}
+      if(!win3d) await paintWindow(view, st, ws, {wing, fast: playing, onUpdate: update, aspect: frame?.aspect});
     }
     else if (mode === 'cabin') { const buf = await paintWindow(null, st, ws, {fast: true, onUpdate: update}); cab3d?.setViewCanvas(buf); cab3d?.setLight({sunAlt: st.sun.alt, sunRel: ((st.sun.az - st.heading + 540) % 360) - 180, side: ws, ground: st.ground, alt: st.alt}); }
     const clock = clockParts(new Date(time), leg().o[3]).time + ' ' + leg().origin + ' · ' + clockParts(new Date(time), leg().d[3]).time + ' ' + leg().destination;
@@ -764,7 +736,8 @@ export function seatPage(root, {fmtDur, onClose}) {
     const b = document.createElement('b'); b.textContent = 'Seat ' + chosen.row + chosen.letter + ' · ' + CABIN[cabin] + ' · ' + ws[0].toUpperCase() + ws.slice(1) + ' window' + (wing ? ' · over the wing' : '');
     const s = document.createElement('span'); s.textContent = [where, height, cityText, clock, sunText].filter(Boolean).join(' · ') + '.';
     $('.sp-caption').append(b, s);
-    const url = new URL(location.href); url.searchParams.set('seat', [legIx, airline || '-', type].join('.') + '-' + cabin + '-' + chosen.row + chosen.letter); history.replaceState(null, '', url);
+    if(root.hidden){painting=false;return}
+    const url = new URL(location.href); url.searchParams.set('leg',legIx); url.searchParams.set('seat', [legIx, airline || '-', type].join('.') + '-' + cabin + '-' + chosen.row + chosen.letter); history.replaceState(null, '', url);
     painting = false;
     if (again) { again = false; paint(); }
   }
@@ -778,13 +751,13 @@ export function seatPage(root, {fmtDur, onClose}) {
     });
     const tt = $('.sp-title'), ar = document.createElement('span'); ar.className = 'arr'; ar.textContent = '→';
     tt.replaceChildren(document.createTextNode(leg().origin), ar, document.createTextNode(leg().destination));
-    $('.sp-sub').textContent = fmtDur(leg().minutes) + ' · ' + Math.round(leg().km).toLocaleString('en-US') + ' km' + (trip.legs.length > 1 ? ' · flight ' + (legIx + 1) + ' of ' + trip.legs.length : '');
+    $('.sp-sub').textContent = fmtDur(leg().minutes) + ' est. · ' + Math.round(leg().km).toLocaleString('en-US') + ' km' + (trip.legs.length > 1 ? ' · flight ' + (legIx + 1) + ' of ' + trip.legs.length : '');
   }
-  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode !== 'aircraft') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false); } paint(); }
+  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode === 'cabin') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false); } paint(); }
 
   return {
     open(next, instant, saved) {
-      trip = next.trip; sun = next.sun; seat = next.seat; cabin = 'Y'; type = null; airline = null; built = '';
+      trip = next.trip; savedSeats=[]; root.scrollTop=0; sun = next.sun; seat = next.seat; cabin = 'Y'; type = null; airline = null; built = '';
       const m = /^(\d)\.([A-Z0-9-]{1,3})\.(\w{4})-([FJY])-(\d+)([A-K])$/.exec(saved || '');
       pickLeg(m && trip.legs[+m[1]] ? +m[1] : 0);
       if (m && carriers.includes(m[2])) pickAirline(m[2]);
@@ -800,7 +773,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       notice.hidden = !saved || actual === saved;
       notice.textContent = notice.hidden ? '' : 'That seat is not in this layout. Showing ' + chosen.row + chosen.letter + ' instead.';
       time = instant > start() && instant < end() ? instant : (cities.find(v => v.kind === 'takeoff')?.time ?? start() + (end() - start()) / 2);
-      root.hidden = false; document.body.classList.add('seat-open');
+      root.hidden = false; root.scrollTop=0; document.body.classList.add('seat-open');
       mode = 'aircraft'; setMode('aircraft');
       renderAll(); setTime(time);
       const back = $('.sp-back');

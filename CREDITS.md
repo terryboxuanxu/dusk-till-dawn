@@ -22,6 +22,10 @@ Manufacturer planning publications consulted 2026-12-13. These are references fo
 
 A330 remains the legacy code for the -300 example. A339 is the -900. The 737-800 uses the winglet drawing. The A321neo uses the standard doors, not ACF. Reference sections distinguish horizontal overall length from body stations and attitude-dependent dimensions. All distances in frames.js are metres.
 
+### Reproducible artwork
+
+Run `node earth/Scripts/aircraft.mjs` to write the 13 neutral SVGs, main-deck window stations and illustrative carrier palettes in `earth/assets/aircraft` and `earth/assets/liveries`. The site and exporter use the same functions in `frames.js` and `profile.js`. Forward door and fuselage dimensions anchor the seven windscreen studies. The glass and panel finish are artistic interpretations. Secondary pane geometry and seat offsets are estimates. Carrier colours and titles come from the existing project artwork in `earth/liveries.js`. These studies do not verify fleet membership or route assignment.
+
 ## Airport and flight data · snapshot 2026-12-13
 
 - [OurAirports](https://ourairports.com/data/) airports.csv, public domain. Only scheduled-service airports matched to IATA codes and time zones are included in the expanded search. City and position are from this catalogue, falling back to airportsdata for city. Original featured points are retained.
