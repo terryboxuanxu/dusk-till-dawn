@@ -6,7 +6,7 @@ import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=1';
 import {AIRLINES, CITY} from './airlines.js?v=5';
 import {profileSVG, pitchFor, windowStations} from './profile.js?v=5';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=8';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=9';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
@@ -354,8 +354,9 @@ export function seatPage(root, {fmtDur, onClose}) {
     <div class="sp-profile"></div><p class="sp-credit"></p>
     <button type="button" class="primary sp-enter">Look inside the cabin</button>
     <canvas class="sp-cabin3d" tabindex="0" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
-    <p class="sp-hint" hidden>Drag to look around · choose a window</p>
+    <p class="sp-hint" hidden>Drag to look around · Choose a window</p>
     <div class="sp-walk" hidden>
+      <button class="metal sp-level" hidden></button>
       <button class="metal" data-step="-1" aria-label="Walk toward the front">↑ Front</button>
       <button class="metal" data-step="0" aria-label="Return to chosen seat">My seat</button>
       <button class="metal" data-step="1" aria-label="Walk toward the back">Back ↓</button>
@@ -474,24 +475,59 @@ export function seatPage(root, {fmtDur, onClose}) {
   // ---------- stage ----------
   let canRender;
   const support3d=()=>canRender??=webglOK();
+  const upper=code=>AIRCRAFT[type].cabins[code].note==='Upper deck';
+  const deckButton=$('.sp-level'),hint=$('.sp-hint');
+  let visitingUpper=false;
   function walk(step){
     if(mode!=='cabin'||!cab3d)return;
     if(!step){
+      buildCabin();
       cab3d.focus(chosen.row,sideOf(chosen.letter,layout()));
-      $('.sp-hint').textContent='Seat '+chosen.row+chosen.letter+' · Drag to look around';
+      hint.textContent=CABIN[cabin]+' · Seat '+chosen.row+chosen.letter+' · Drag to look around';
     }else{
-      const current=cab3d.walk(step);
-      $('.sp-hint').textContent='Row '+current+' · Drag to look around';
+      const pos=cab3d.walk(step);
+      const label=pos.row?CABIN[pos.cabin]+' · Row '+pos.row:'Passage to '+CABIN[step<0?pos.from:pos.to];
+      hint.textContent=label+(pos.atFront?' · Front of deck':pos.atBack?' · Back of deck':' · Choose a window');
     }
   }
-  for(const b of root.querySelectorAll('[data-step]'))b.onclick=()=>walk(+b.dataset.step);
-  $('.sp-cabin3d').onkeydown=e=>{
-    const steps={ArrowUp:-1,w:-1,W:-1,ArrowDown:1,s:1,S:1,Home:0};
-    if(Object.hasOwn(steps,e.key)){e.preventDefault();walk(steps[e.key])}
+  deckButton.onclick=()=>{
+    const code=visitingUpper?'Y':'J';
+    buildCabin(code);
+    hint.textContent=(visitingUpper?'Upper deck':'Main deck')+' · '+CABIN[code]+' · Choose a window';
   };
+  // One tap advances a row. Holding a direction keeps the camera moving.
+  let repeat,lastKey=0;
+  function stopWalk(){clearTimeout(repeat)}
+  for(const b of root.querySelectorAll('[data-step]')){
+    const step=+b.dataset.step;
+    let held=false;
+    b.onclick=e=>{if(!held||!e.detail)walk(step);held=false};
+    if(!step)continue;
+    b.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      stopWalk();held=false;b.setPointerCapture(e.pointerId);
+      function advance(){
+        if(mode!=='cabin'||root.hidden)return;
+        held=true;walk(step);repeat=setTimeout(advance,325);
+      }
+      repeat=setTimeout(advance,390);
+    };
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=stopWalk;
+  }
+  window.addEventListener('blur',stopWalk);
+  root.ownerDocument.addEventListener('keydown',e=>{
+    if(root.hidden||mode!=='cabin'||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[role="slider"]'))return;
+    const steps={ArrowUp:-1,w:-1,W:-1,ArrowDown:1,s:1,S:1,Home:0};
+    if(Object.hasOwn(steps,e.key)){
+      e.preventDefault();
+      if(e.repeat&&performance.now()-lastKey<290)return;
+      lastKey=performance.now();walk(steps[e.key]);
+    }
+  });
   function setMode(m) {
+    stopWalk();
     $('.sp-walk').hidden=m!=='cabin'||!support3d();
-    $('.sp-hint').textContent='Drag to look around · choose a window';
+    $('.sp-hint').textContent='Drag to look around · Choose a window';
     mode = m;
     const loc=new URL(location.href);
     loc.searchParams.set('view',mode);
@@ -533,16 +569,23 @@ export function seatPage(root, {fmtDur, onClose}) {
   function showStage() { const st = $('.sp-stage'), top = st.offsetTop - $('.sp-head').offsetHeight - 12; if (root.scrollTop > top) root.scrollTo({top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
   $('.sp-wclose').onclick = () => setMode('cabin');
   let built = '';
-  function buildCabin() {
+  function buildCabin(code=cabin) {
     if (!cab3d) return;
-    const key = [type, cabin, airline].join('/');
-    if (key === built) return;
-    built = key;
-    const t = AIRCRAFT[type], c = t.cabins[cabin];
-    cab3d.build({type, pitchW:pitchFor(type), windows:windowStations(type,cabin),stations:placement(type,cabin), body: t.body, cabin, rows: c.rows, letters: seatsOf(c.layout), seat: airline ? AIRLINES[airline].seat : '#2e3a52', side: sideOf(chosen.letter, c.layout)});
-    cab3d?.focus(chosen.row, sideOf(chosen.letter, c.layout), false);
+    const t=AIRCRAFT[type],side=sideOf(chosen.letter,layout());
+    visitingUpper=upper(code);
+    deckButton.hidden=!Object.keys(t.cabins).some(upper);
+    deckButton.textContent=visitingUpper?'Main deck':'Upper deck';
+    const key=[type,visitingUpper,airline].join('/');
+    if(key===built)return;
+    const sections=Object.entries(t.cabins).filter(([id])=>upper(id)===visitingUpper)
+      .map(([id,c])=>({body:t.body,cabin:id,rows:c.rows,letters:seatsOf(c.layout),stations:placement(type,id)}));
+    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),sections,body:t.body,cabin:code,
+      seat:airline?AIRLINES[airline].seat:'#2e3a52',side});
+    built=key;
+    cab3d.focus(code===cabin?chosen.row:t.cabins[code].rows[0],side,false);
   }
   function openWindow(d) {
+    cabin=d.cabin;
     const c = AIRCRAFT[type].cabins[cabin], [l, r] = windowLetters(c.layout);
     chosen = {row: d.row, letter: d.side === 'right' ? r : l};
     renderCabin(); setMode('window');
@@ -640,7 +683,7 @@ export function seatPage(root, {fmtDur, onClose}) {
           b.onclick = () => {
             chosen = {row: r, letter: l}; renderCabin(); showStage();
             if (mode === 'aircraft') setMode('cabin');
-            else if (mode === 'cabin') cab3d?.focus(r, ws);
+            else if (mode === 'cabin') {buildCabin();walk(0)}
             paint();
           };
           grp.append(b);
@@ -672,7 +715,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     savedSeats=savedSeats.filter(x=>x.key===key);
     const box=$('.sp-compare'); box.replaceChildren();
     const action=(txt,fn)=>{const b=document.createElement('button'); b.textContent=txt;b.onclick=fn;box.append(b);return b};
-    const go=x=>{chosen=x;renderCabin();if(mode==='cabin')cab3d?.focus(x.row,x.side);paint()};
+    const go=x=>{chosen=x;renderCabin();if(mode==='cabin')walk(0);paint()};
     if(!isBest)action('Best · '+label(best),()=>go(best));
     const saved=savedSeats.find(x=>label(x)===label(pick));
     const add=action((saved?'Remove ':'Compare ')+label(pick),()=>{
@@ -773,7 +816,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     tt.replaceChildren(document.createTextNode(leg().origin), ar, document.createTextNode(leg().destination));
     $('.sp-sub').textContent = fmtDur(leg().minutes) + ' est. · ' + Math.round(leg().km).toLocaleString('en-US') + ' km' + (trip.legs.length > 1 ? ' · flight ' + (legIx + 1) + ' of ' + trip.legs.length : '');
   }
-  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode === 'cabin') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false); } paint(); }
+  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode === 'cabin') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false);hint.textContent=CABIN[cabin]+' · Seat '+chosen.row+chosen.letter+' · Choose a window'; } paint(); }
 
   return {
     open(next, instant, saved) {
@@ -802,7 +845,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       back.onblur = back.onkeydown = () => back.classList.remove('sp-autofocus');
       back.focus({preventScroll: true});
     },
-    close() { playing = false; cancelAnimationFrame(raf); cab3d?.stop(); root.hidden = true; document.body.classList.remove('seat-open');
+    close() { stopWalk(); playing = false; cancelAnimationFrame(raf); cab3d?.stop(); root.hidden = true; document.body.classList.remove('seat-open');
       const url = new URL(location.href); url.searchParams.delete('seat'); history.replaceState(null, '', url); },
     get open_() { return !root.hidden; },
     back() { if (mode === 'window') { setMode('cabin'); return true; } if (mode === 'cabin') { setMode('aircraft'); return true; } return false; },

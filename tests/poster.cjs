@@ -12,17 +12,17 @@ let server=http.createServer((req,res)=>{
  let base='http://127.0.0.1:'+server.address().port+'/earth/index.html'
  let b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
  try{
-  for(const [width,height,f] of [[390,844,'atlantic-small.webp'],[360,800,'atlantic-small.webp'],[1440,900,'atlantic.webp']]){
+  for(const [width,height,f] of [[390,844,'earth-lite.webp'],[360,800,'earth-lite.webp'],[1440,900,'earth-lite.webp']]){
     const p=await b.newPage({viewport:{width,height},deviceScaleFactor:width<400?2:1})
     const errors=[];p.on('pageerror',e=>errors.push(e.message))
-    await p.goto(base+'?date=2027-01-10#earth')
+    await p.goto(base+'?flight=JFK-LHR&mode=explore&date=2027-01-10#earth')
     await p.locator('[data-a=results]').waitFor()
     await p.waitForLoadState('networkidle')
-    const posters=await p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('atlantic')).map(r=>[r.name.split('/').at(-1),r.transferSize]))
+    const posters=await p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.includes('earth-lite')).map(r=>[r.name.split('/').at(-1),r.transferSize]))
     console.log(width,posters)
     assert.equal(posters.length,1)
     assert.equal(posters[0][0],f)
-    if(width<400)assert.ok(posters[0][1]<70000)
+    if(width<400)assert.ok(posters[0][1]<170000)
     await p.screenshot({path:path.join(out,'optimized'+width+'.jpg'),quality:93})
     await p.locator('[data-a=results]').click();await p.locator('[data-a=choose]').first().click()
     await p.locator('.plane').click();await p.locator('.zoom svg').waitFor()

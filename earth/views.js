@@ -1,4 +1,4 @@
-import {I,scenes} from './art.js?v=1';
+import {I,scenes} from './art.js?v=2';
 import {airports} from './journey.js?v=1';
 import {AIRCRAFT,CABIN,windowLetters,seatsOf} from './layout.js?v=1';
 import {AIRLINES} from './airlines.js?v=5';
@@ -11,7 +11,12 @@ export const city=k=>esc(airports[k][0].split(/[,(/]/)[0].trim());
 export const fmtDur=n=>[Math.floor(n/60)?Math.floor(n/60)+' h':'',n%60||!n?n%60+' min':''].filter(Boolean).join(' ');
 const title=s=>city(s.codes[0])+' to '+city(s.codes.at(-1));
 export const ext=(s,name='Google Flights',cls='')=>`<a class="${cls}" href="${esc(ticketURL(s))}" target="_blank" rel="noopener noreferrer">${name} ${I('ext')}</a>`;
-const field=(s,i,l,icon)=>`<button class="field" data-a="airport" data-i="${i}">${I(icon)}<span><small>${l}</small><b>${city(s.codes[i])}<em>${s.codes[i]}</em></b></span></button>`;
+function field(s,i,l,icon){
+  const k=s.codes[i];
+  return `<div class="place"><button class="field" data-a="airport" data-i="${i}">${I(icon)}<span><small>${l}</small>
+  <b>${k?`${city(k)}<em>${k}</em>`:`<span class="muted">${i?'Choose destination':'Choose departure'}</span>`}</b></span></button>
+  ${k?`<button class="erase" data-a="clear" data-i="${i}" aria-label="Clear ${l}" title="Clear ${l}">×</button>`:''}</div>`;
+}
 export function search(s){
   const {find,round,pax,cabin}=s;
   return `<section class="glass form">
