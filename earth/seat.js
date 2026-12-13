@@ -6,7 +6,7 @@ import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=1';
 import {AIRLINES, CITY} from './airlines.js?v=5';
 import {profileSVG, pitchFor, windowStations} from './profile.js?v=5';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=9';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=10';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
@@ -356,7 +356,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     <canvas class="sp-cabin3d" tabindex="0" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
     <p class="sp-hint" hidden>Drag to look around · Choose a window</p>
     <div class="sp-walk" hidden>
-      <button class="metal sp-level" hidden></button>
+      <div class="sp-junction"><button class="metal sp-level" hidden></button><button class="metal sp-cross" hidden></button></div>
       <button class="metal" data-step="-1" aria-label="Walk toward the front">↑ Front</button>
       <button class="metal" data-step="0" aria-label="Return to chosen seat">My seat</button>
       <button class="metal" data-step="1" aria-label="Walk toward the back">Back ↓</button>
@@ -477,22 +477,36 @@ export function seatPage(root, {fmtDur, onClose}) {
   const support3d=()=>canRender??=webglOK();
   const upper=code=>AIRCRAFT[type].cabins[code].note==='Upper deck';
   const deckButton=$('.sp-level'),hint=$('.sp-hint');
+  const crossButton=$('.sp-cross');
+  function offerCross(side){
+    crossButton.hidden=!side;
+    crossButton.dataset.side=side==='left'?'right':'left';
+    crossButton.textContent=side==='left'?'Right aisle →':'← Left aisle';
+  }
+  function cross(side){
+    if(crossButton.hidden||!cab3d?.crossAisle(side))return;
+    offerCross(side);
+    hint.textContent=(side==='left'?'Left':'Right')+' aisle · Tap the floor to walk';
+  }
+  crossButton.onclick=()=>cross(crossButton.dataset.side);
   let visitingUpper=false;
   function walk(step){
     if(mode!=='cabin'||!cab3d)return;
     if(!step){
-      buildCabin();
+      offerCross();buildCabin();
       cab3d.focus(chosen.row,sideOf(chosen.letter,layout()));
       hint.textContent=CABIN[cabin]+' · Seat '+chosen.row+chosen.letter+' · Drag to look around';
     }else{
       const pos=cab3d.walk(step);
-      const label=pos.row?CABIN[pos.cabin]+' · Row '+pos.row:'Passage to '+CABIN[step<0?pos.from:pos.to];
-      hint.textContent=label+(pos.atFront?' · Front of deck':pos.atBack?' · Back of deck':' · Choose a window');
+      if(!pos)return;
+      offerCross(pos.cross&&pos.side);
+      const label=pos.row?CABIN[pos.cabin]+' · Row '+pos.row:pos.from===pos.to?CABIN[pos.from]+' · Aisle':'Passage to '+CABIN[step<0?pos.from:pos.to];
+      hint.textContent=label+(pos.atFront?' · Front of deck':pos.atBack?' · Back of deck':' · Tap the aisle to walk');
     }
   }
   deckButton.onclick=()=>{
     const code=visitingUpper?'Y':'J';
-    buildCabin(code);
+    offerCross();buildCabin(code);
     hint.textContent=(visitingUpper?'Upper deck':'Main deck')+' · '+CABIN[code]+' · Choose a window';
   };
   // One tap advances a row. Holding a direction keeps the camera moving.
@@ -517,6 +531,8 @@ export function seatPage(root, {fmtDur, onClose}) {
   window.addEventListener('blur',stopWalk);
   root.ownerDocument.addEventListener('keydown',e=>{
     if(root.hidden||mode!=='cabin'||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[role="slider"]'))return;
+    const lateral={a:'left',A:'left',ArrowLeft:'left',d:'right',D:'right',ArrowRight:'right'};
+    if(Object.hasOwn(lateral,e.key)&&!crossButton.hidden){e.preventDefault();cross(lateral[e.key]);return}
     const steps={ArrowUp:-1,w:-1,W:-1,ArrowDown:1,s:1,S:1,Home:0};
     if(Object.hasOwn(steps,e.key)){
       e.preventDefault();
@@ -525,7 +541,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     }
   });
   function setMode(m) {
-    stopWalk();
+    stopWalk();offerCross();
     $('.sp-walk').hidden=m!=='cabin'||!support3d();
     $('.sp-hint').textContent='Drag to look around · Choose a window';
     mode = m;
@@ -550,7 +566,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     }
     if (!cab3d && canRender) {
       try {
-        cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d)});
+        cab3d = cabin3d($('.sp-cabin3d'), {onWindow: d => openWindow(d),onStep:walk});
         cab3d.setWindow({shade: shadeF, tint});
       } catch {
         canRender=false;cab3d=null;
@@ -816,7 +832,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     tt.replaceChildren(document.createTextNode(leg().origin), ar, document.createTextNode(leg().destination));
     $('.sp-sub').textContent = fmtDur(leg().minutes) + ' est. · ' + Math.round(leg().km).toLocaleString('en-US') + ' km' + (trip.legs.length > 1 ? ' · flight ' + (legIx + 1) + ' of ' + trip.legs.length : '');
   }
-  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode === 'cabin') { buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false);hint.textContent=CABIN[cabin]+' · Seat '+chosen.row+chosen.letter+' · Choose a window'; } paint(); }
+  function renderAll() { renderLegs(); renderAircraft(); renderCabin(); moments(); if (mode === 'cabin') { offerCross();buildCabin(); cab3d?.focus(chosen.row, sideOf(chosen.letter, layout()), false);hint.textContent=CABIN[cabin]+' · Seat '+chosen.row+chosen.letter+' · Choose a window'; } paint(); }
 
   return {
     open(next, instant, saved) {

@@ -351,7 +351,7 @@ function pod(W, P, aisle, Q, first) {
   return out;
 }
 
-export function cabin3d(canvas, {onWindow, onHover} = {}) {
+export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
   const low = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600 || devicePixelRatio > 2.5, Q = low ? LO : HI;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2));
@@ -452,7 +452,10 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
         const gap=next.x-last.x, n=Math.ceil(gap/1.65);
         for(let i=1;i<n;i++){
           const f=i/n;
-          stops.push({x:last.x+gap*f,from:last.cabin,to:next.cabin,
+          // Allow lateral movement only where both rows leave room in front of the next seat.
+          const x=last.x+gap*f,front=next.cabin==='Y'?.48:next.P*.94-.52;
+          const cross=next.aisleZ.length===2&&x-last.x>.85&&next.x-x>front+.30;
+          stops.push({x,from:last.cabin,to:next.cabin,cross,
             aisleZ:last.aisleZ.map((z,j)=>z+(next.aisleZ[j]-z)*f)});
         }
       }
@@ -461,6 +464,11 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const closest=x=>seats.reduce((a,b)=>Math.abs(x-a.x)<=Math.abs(x-b.x)?a:b);
     const x0=seats[0].x-seats[0].P*.55-1, x1=seats.at(-1).x+seats.at(-1).P*.5+1;
     const L=x1-x0,xm=(x0+x1)/2,zW=sec.wz(S.binLo),zi=zW-S.binD;
+    if(ng===3){
+      const first=seats[0],last=seats.at(-1);
+      stops.unshift({x:x0+.34,aisleZ:first.aisleZ,cross:true,from:first.cabin,to:first.cabin});
+      stops.push({x:x1-.39,aisleZ:last.aisleZ,cross:true,from:last.cabin,to:last.cabin});
+    }
     cfg={...o,x0,x1,stops};
 
     // ----- sidewalls with real window openings and moulded reveals -----
@@ -556,6 +564,11 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
         for(const side of [-1,1])path.push(T(x,.004,center+side*.21));
       });
     }
+    const lateral=[];
+    for(const stop of stops)if(stop.cross){
+      for(let z=stop.aisleZ[1]+.30;z<stop.aisleZ[0]-.24;z+=.38)lateral.push(T(stop.x,.004,z));
+    }
+    if(lateral.length)inst(new THREE.BoxGeometry(.014,.006,.09),mats.path,lateral,{cast:false,receive:false});
     inst(new THREE.BoxGeometry(.11, .006, .01), mats.path, path, {cast: false, receive: false});
 
     // Service cabinets only at the physical ends. Leave all class transitions open.
@@ -740,19 +753,36 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     pitch = -.16; dirty = true;
   }
 
+  function crossAisle(side){
+    const stop=cfg?.stops[cfg.position];
+    if(!stop?.cross||side===cfg.side||anim?.cross)return false;
+    cfg.side=side;
+    // Complete the approach before moving sideways, even on a rapid second tap.
+    const az=side==='left'?Math.max(...stop.aisleZ):Math.min(...stop.aisleZ);
+    const to=V(stop.x,1.56,az),start=anim?.to||base;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      base.copy(to);anim=null;
+    }else{
+      const next={from:start.clone(),to,yaw0:anim?.yaw1??yaw,yaw1:anim?.yaw1??yaw,t:0,cross:true};
+      if(anim){anim.then=next;anim.cross=true}else anim=next;
+    }
+    dirty=true;
+    return true;
+  }
   function walk(step=0,face=0) {
     if (!cfg) return;
+    if(anim?.cross)return;
     cfg.position=Math.max(0,Math.min(cfg.stops.length-1,(cfg.position??0)+step));
     const stop=cfg.stops[cfg.position],{x,aisleZ}=stop;
     const az=cfg.side==='left'?Math.max(...aisleZ):Math.min(...aisleZ);
-    const to=V(Math.max(cfg.x0+.4,Math.min(cfg.x1-.4,x+.18)),1.56,az);
+    const to=V(stop.cross?x:x+.18,1.56,az);
     const end=face?face*Math.PI/2:step?Math.sign(-step)*Math.PI/2:yaw;
     const fromYaw=end-Math.atan2(Math.sin(end-yaw),Math.cos(end-yaw));
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){
       anim=null;base.copy(to);yaw=end;
     }else anim={from:base.clone(),to,yaw0:fromYaw,yaw1:end,t:0};
     cfg.focusX=x;aimSun();pitch=-.10;dirty=true;
-    return {...stop,atFront:cfg.position===0,atBack:cfg.position===cfg.stops.length-1};
+    return {...stop,side:cfg.side,atFront:cfg.position===0,atBack:cfg.position===cfg.stops.length-1};
   }
   // ---------- input: drag to look around, hover and click windows ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -763,6 +793,19 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const hit = ray.intersectObjects(panes, false)[0];
     return hit ? {...hit.object.userData.info[hit.instanceId], mesh: hit.object} : null;
   };
+  function floorStep(e){
+    // Ray already goes through this pointer. Reject rays outside the current aisle.
+    const r=canvas.getBoundingClientRect();
+    ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(ndc,camera);
+    const {direction,origin}=ray.ray;
+    if(!cfg||direction.y>=-.065)return;
+    const at=ray.ray.at(-origin.y/direction.y,V());
+    if(at.x<cfg.x0||at.x>cfg.x1||Math.abs(at.x-base.x)<.25)return;
+    const closest=cfg.stops.reduce((a,b)=>Math.abs(a.x-at.x)<Math.abs(b.x-at.x)?a:b);
+    const aisle=cfg.side==='left'?Math.max(...closest.aisleZ):Math.min(...closest.aisleZ);
+    if(Math.abs(aisle-at.z)<.32)onStep?.(Math.sign(at.x-base.x));
+  }
   const setHover = p => {
     if ((p && hovered && p.mesh === hovered.mesh && p.i === hovered.i) || (!p && !hovered)) return;
     for (const h of hi) h.visible = false;
@@ -770,7 +813,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     if (p) { const h = hi[panes.indexOf(p.mesh)]; h.matrix.makeTranslation(p.x, 0, 0); h.visible = true; }
     canvas.style.cursor = p ? 'pointer' : 'grab'; onHover?.(p ? {side: p.side, x: p.x, row: p.row, cabin:p.cabin} : null); dirty = true;
   };
-  canvas.addEventListener('pointerdown', e => { anim=null;drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { if(anim?.cross)return;anim=null;drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
@@ -784,7 +827,9 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
       if(!p&&e.pointerType==='touch')for(const [dx,dy] of [[-9,0],[9,0],[0,-9],[0,9],[-16,0],[16,0]]){
         p=pick({clientX:e.clientX+dx,clientY:e.clientY+dy});if(p)break;
       }
-      if (p) onWindow?.({side: p.side, x: p.x, row: p.row, cabin:p.cabin}); }
+      if (p) onWindow?.({side: p.side, x: p.x, row: p.row, cabin:p.cabin});
+      else floorStep(e);
+    }
   });
   canvas.addEventListener('pointercancel',()=>{drag=null;setHover(null)});
   canvas.addEventListener('pointerleave', () => setHover(null));
@@ -799,9 +844,9 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     const dt=Math.min(64,now-previous);previous=now;
     raf = requestAnimationFrame(loop);
     if (anim) {
-      anim.t = Math.min(1, anim.t + dt/360); const k = anim.t * anim.t * (3 - 2 * anim.t);
+      anim.t = Math.min(1, anim.t + dt/(anim.cross&&!anim.then?680:360)); const k = anim.t * anim.t * (3 - 2 * anim.t);
       base.lerpVectors(anim.from, anim.to, k); yaw = anim.yaw0 + (anim.yaw1 - anim.yaw0) * k; dirty = true;
-      if (anim.t >= 1) anim = null;
+      if (anim.t >= 1) anim = anim.then||null;
     }
     if (stepMood()) dirty = true;
     if (!dirty) return;
@@ -815,7 +860,7 @@ export function cabin3d(canvas, {onWindow, onHover} = {}) {
     }
   }
   return {
-    build, focus, walk, setViewCanvas, setLight, resize,
+    build, focus, walk, crossAisle, setViewCanvas, setLight, resize,
 
     setWindow({shade, tint} = {}) { if (shade !== undefined) winState.shade = shade; if (tint !== undefined) winState.tint = tint; applyShades(); applyView(); },
     redraw() { if (viewTex) viewTex.needsUpdate = true; dirty = true; },
