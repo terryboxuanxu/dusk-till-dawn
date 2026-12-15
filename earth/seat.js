@@ -3,7 +3,7 @@
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
 import {sectionPlan} from './window-plan.js?v=4';
 import {sunVector, clockParts} from './solar.js';
-import {tripState} from './journey.js?v=2';
+import {tripState} from './journey.js?v=3';
 import {AIRLINES, CITY} from './airlines.js?v=5';
 import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=8';
 import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=14';

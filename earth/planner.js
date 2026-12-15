@@ -1,27 +1,32 @@
-import {orbit} from './orbit.js?v=2';
+import {routes} from './compare.js?v=1';
+import {orbit} from './orbit.js?v=3';
 import {I,logo,stars} from './art.js?v=2';
-import {airports,makeTrip} from './journey.js?v=2';
+import {airports,makeTrip,DEFAULT_WAITS} from './journey.js?v=3';
 import {addDays} from './solar.js';
 import {AIRCRAFT,CABIN} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
 import {profileSVG} from './profile.js?v=8';
 import {sheets} from './sources.js?v=1';
 import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=5';
-import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=5';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=6';
+import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=6';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=7';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
-root.innerHTML='<link rel="stylesheet" href="./planner.css?v=4"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
+root.innerHTML='<link rel="stylesheet" href="./planner.css?v=5"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
 let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='';
 const allowed=(a,b,d)=>a.includes(b)?b:d, clamp=(v,n,k)=>Math.max(n,Math.min(k,Math.floor(+v||0)));
-const isRoute=a=>a&&[2,3].includes(a.length)&&new Set(a).size===a.length&&a.every(c=>/^[A-Z]{3}$/.test(c)&&Object.hasOwn(airports,c));
+const isRoute=a=>a&&[2,3,4].includes(a.length)&&new Set(a).size===a.length&&a.every(c=>/^[A-Z]{3}$/.test(c)&&Object.hasOwn(airports,c));
 function save(){
   try{localStorage.setItem(key,JSON.stringify({flight:s.codes.join('-'),pref:s.pref,pax:s.pax,cabin:s.cabin,weights:s.weights.join(',')}))}catch{}
 }
 async function catalogue(){
-  if(!loaded)loaded=fetch('./assets/commercial.json?v=20261213').then(r=>r.json()).then(data=>{
+  if(!loaded)loaded=Promise.all([
+    fetch('./assets/commercial.json?v=20261213').then(r=>r.json()),
+    fetch('./assets/extra-airports.json?v=20261215').then(r=>r.json()).catch(()=>({}))
+  ]).then(([main,extra])=>{
+    const data={...main,...extra};
     for(const [c,pt] of Object.entries(data))if(!airports[c])airports[c]=pt;
     return true;
   }).catch(()=>{loaded=null;return false});
@@ -29,7 +34,7 @@ async function catalogue(){
 }
 function link(){
   const url=new URL(location.href),p=url.searchParams;
-  for(const [k,val] of Object.entries({flight:s.codes.join('-'),date:s.date,return:s.round?s.ret:null,time:s.time,cabin:s.cabin,pax:s.pax,pref:s.pref,sort:s.sort,weights:s.weights.join(','),mode:s.find?'find':'explore',airline:s.airline,type:s.type,side:s.side,leg:s.leg,seat:null,view:null,inspect:null})){
+  for(const [k,val] of Object.entries({flight:s.codes.join('-'),waits:s.waits.join(','),date:s.date,return:s.round?s.ret:null,time:s.time,cabin:s.cabin,pax:s.pax,pref:s.pref,sort:s.sort,weights:s.weights.join(','),mode:s.find?'find':'explore',airline:s.airline,type:s.type,side:s.side,leg:s.leg,seat:null,view:null,inspect:null})){
     if(val||val===0)p.set(k,val);else p.delete(k);
   }
   url.hash=s.page==='search'?'earth':s.page;
@@ -64,18 +69,30 @@ function render(){
   }else page=search(s);
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
-  <nav><button class="${s.find?'on':''}" data-a="find">${I('search')} Find flights</button><button class="${s.find?'':'on'}" data-a="explore">${I('window')} Explore a flight</button></nav>
   <div class="row">${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
   <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
   if(!flight)attachEarth(app,s.codes);
-  if(home)$('[data-a="results"]').disabled=!isRoute(s.codes);
+  if(home){
+    $('[data-a="results"]').disabled=!isRoute(s.codes);
+    $('.preferences').ontoggle=e=>{if(e.target.isConnected)s.more=e.target.open};
+  }
+  const list=$('#routes');
+  if(list){
+    list.addEventListener('recompare',refresh);
+    routes(list,s,catalogue,codes=>{
+      reset();s.codes=codes;s.find=false;go('results');
+    },codes=>attachEarth(app,codes)).catch(err=>{
+      console.error(err);
+      list.innerHTML='<p>Route comparison unavailable. Try again or explore departure times.</p>';
+    });
+  }
   document.title=(home?'Dusk Till Dawn':s.codes.join(' → ')+' · Dusk Till Dawn')+' · '+(s.find?'Find flights':'Explore a flight');
 }
 async function go(page,push=true){
   dialog.close();const id=++rev;
   if(page!=='search'&&marker!==s.codes.join('-')){
     app.setAttribute('aria-busy','true');
-    const trip=makeTrip(s.codes,departure(s,s.time));
+    const trip=makeTrip(s.codes,departure(s,s.time),s.waits);
     await Promise.all(trip.legs.map(historyFor));
     if(id!==rev)return;
     records=trip.legs;marker=s.codes.join('-');app.removeAttribute('aria-busy');
@@ -91,7 +108,7 @@ async function init(){
   if(seatPage?.open_){seatPage.close();history.replaceState(null,'',url)}
   let prefs={};try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
   const get=k=>p.get(k)??prefs[k],requested=String(get('flight')??'-').toUpperCase().split('-');
-  if(requested.length<=3&&requested.some(k=>k&&!Object.hasOwn(airports,k)))await catalogue();
+  if(requested.length<=4&&requested.some(k=>k&&!Object.hasOwn(airports,k)))await catalogue();
   if(id!==rev)return;
   const ok=isRoute(requested);
   const draft=requested.length===2&&requested.includes('')&&requested.every(k=>!k||(/^[A-Z]{3}$/.test(k)&&Object.hasOwn(airports,k)));
@@ -100,7 +117,7 @@ async function init(){
   let weights=String(get('weights')||'25,65,10').split(',').map(n=>clamp(n,0,100));
   if(weights.length!==3||!weights[0]&&!weights[1])weights=[25,65,10];
   const page=ok&&p.has('flight')?(savedSeat||url.hash==='#earth'&&!p.has('mode')?'flight':allowed(['flight','results','earth','search'],url.hash.slice(1),'flight')):'search';
-  s={codes,find:get('mode')==='find'&&page!=='flight',date,weights,round:validDate(get('return'))&&get('return')>=date,ret:validDate(get('return'))&&get('return')>=date?get('return'):addDays(date,7),
+  s={codes,waits:DEFAULT_WAITS.map((v,i)=>clamp((p.get('waits')||'').split(',')[i]||v,15,1440)),find:page!=='flight'&&get('mode')!=='explore',date,weights,round:validDate(get('return'))&&get('return')>=date,ret:validDate(get('return'))&&get('return')>=date?get('return'):addDays(date,7),
     time:validTime(get('time'))?get('time'):'07:00',pref:allowed(['sunrise','city','sleep'],get('pref'),'sunrise'),sort:allowed(['best','earliest','sleep'],get('sort'),'best'),
     pax:clamp(get('pax'),1,9),cabin:get('cabin')==='J'?'J':'Y',leg:clamp(get('leg'),0,codes.length-2),
     airline:p.get('airline'),type:p.get('type'),side:allowed(['left','right'],get('side'),null),warn:ok||draft?'':'Route unavailable. Choose two different airports.'};
@@ -115,7 +132,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=38');
+      const {seatPage:factory}=await import('./seat.js?v=39');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
@@ -235,9 +252,9 @@ root.addEventListener('click',async e=>{
   const {a,i,v:val}=b.dataset;
   if(app.hasAttribute('aria-busy')&&b.closest('#app'))return;
   if(a==='close'){dialog.close();return}
-  if(a==='about')return popup('Dusk Till Dawn',`<p>Explore simulated flights and window views. Check live times and fares with providers. Preferences and the last route stay in this browser.</p>
+  if(a==='about')return popup('Dusk Till Dawn',`<p>Explore simulated flights and window views. Compare modelled routes, past US schedules and historical US market fares. Confirm live availability before booking. Preferences and the last route stay in this browser. Your quotes are saved in this tab only.</p>
     <p>Airports · OurAirports (public domain) and airportsdata (MIT). Equipment and arrivals · BTS public data. Operator directory · Wikipedia airport articles. Snapshot Dec 13, 2026.</p>
-    <p>Aircraft · Boeing and Airbus planning dimensions. Cabin layouts · typical positions of galleys and lavatories from ANA, JAL, Cathay Pacific and Garuda seat maps, not any one aircraft. Illustrative liveries. Earth · NASA Blue Marble and Black Marble, Solar System Scope and EOX 2016 (CC BY 4.0). Buildings © OpenStreetMap contributors (ODbL).</p>
+    <p>Aircraft · Boeing and Airbus planning dimensions. Cabin layouts · manufacturer diagrams, airline maps and photos. Some cabin variants and door orientations are estimated. Illustrative liveries. Earth · NASA Blue Marble and Black Marble, Solar System Scope and EOX 2016 (CC BY 4.0). Buildings © OpenStreetMap contributors (ODbL).</p>
     <p><a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md" target="_blank" rel="noopener">Sources and licenses ${I('ext')}</a></p><p><a href="./aircraft.html" target="_blank" rel="noopener">Flight deck studies ${I('ext')}</a></p>`);
   if(a==='source')return popup('How we estimate the view','<p>Times follow a great-circle path with slower travel near each airport. We sample the sun every five minutes and interpolate crossings of the geometric horizon. Altitude, cloud and actual turns change visibility.</p><p>Window score out of 100 · View preference 45, clear of wing 25, estimated alignment 20 and distance from cabin ends 10. City guidance is available near selected airports.</p>');
   if(a==='share'){
@@ -256,23 +273,26 @@ root.addEventListener('click',async e=>{
   if(a==='nose')return nose();
   if(a==='model'||a==='expand'){expanded=a==='expand';return models()}
   if(['aircraft','cabin','window'].includes(a))return openSeat(a);
-  if(['find','explore','home'].includes(a)){
-    if(a!=='home')s.find=a==='find';
+  if(a==='daylight'){reset();s.find=false;return go('results')}
+  if(a==='browse'){reset();s.find=true;return go('results')}
+  if(a==='home'){
+    s.find=true;
     if(s.find&&s.date<localDay(s.codes[0])){s.date=localDay(s.codes[0]);s.ret=addDays(s.date,7)}
     return go('search');
   }
   if(a==='results'){
     if(!isRoute(s.codes))return;
-    if(s.find&&s.date<localDay(s.codes[0])){dateBox();return}
+    if(s.page==='search')s.find=true;
+    if(s.find&&s.date<localDay(s.codes[0])){s.date=localDay(s.codes[0]);if(s.ret<s.date)s.ret=addDays(s.date,7);refresh();dateBox();return}
     return go('results');
   }
   if(a==='choose'){reset();s.time=val;return go('flight')}
   if(a==='pick'){reset();s.codes[+i]=val;dialog.close()}
   if(a==='swap'||a==='return'){
-    reset();s.codes.reverse();
-    if(a==='return'){s.date=s.ret;s.round=false;return go('results')}
+    reset();s.codes.reverse();if(s.codes.length===4)s.waits.reverse();
+    if(a==='return'){s.date=s.ret;s.round=false;if(!departure(s,s.time))s.time='07:00';return go('results')}
   }
-  if(a==='direct'){reset();s.codes.splice(1,1)}
+  if(a==='direct'){reset();s.codes.splice(1,s.codes.length-2)}
   if(a==='pref'){s.pref=val;s.sort='best';s.side=null}
   if(a==='sort')s.sort=val;
   if(a==='side')s.side=v.side==='left'?'right':'left';

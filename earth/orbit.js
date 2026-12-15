@@ -1,5 +1,5 @@
 // Orthographic atlas. All routes use the same camera, sphere and overlay.
-import {airports,makeTrip} from './journey.js?v=2';
+import {airports,makeTrip} from './journey.js?v=3';
 const rad=Math.PI/180,{sin,cos,sqrt,abs,max,min,atan2,asin,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v));
 const vertex=`attribute vec2 xy;varying vec2 pos;
@@ -226,7 +226,7 @@ export function orbit(){
    }else drag(e.clientX-old.clientX,e.clientY-old.clientY);
  };
  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{pointers.delete(e.pointerId);if(!pointers.size)el.classList.remove('dragging');refresh()};
- el.onwheel=e=>{if(e.ctrlKey||innerWidth<768)return;e.preventDefault();magnify(Math.exp(-e.deltaY*.001));detail()};
+ el.onwheel=e=>{if(e.ctrlKey||innerWidth<768||(!e.shiftKey&&el.parentElement.classList.contains('results')&&document.documentElement.scrollHeight>innerHeight+8))return;e.preventDefault();magnify(Math.exp(-e.deltaY*.001));detail()};
  el.ondblclick=reset;
  surface.addEventListener('webglcontextlost',e=>{e.preventDefault();paint=null});
  surface.addEventListener('webglcontextrestored',refresh);

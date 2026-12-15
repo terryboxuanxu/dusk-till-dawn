@@ -9,12 +9,19 @@ const RAD = Math.PI / 180, R_EARTH = 6371.0088;
 export const airports = {...rankedAirports, SYD: [...legacy.SYD, 'Sydney Airport']};
 const vec = (lon, lat) => [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
 
-export function makeRoute(origin, destination, departure) {
+function geometry(origin, destination) {
   const [o, d] = [airports[origin], airports[destination]];
   const A = vec(o[1] * RAD, o[2] * RAD), B = vec(d[1] * RAD, d[2] * RAD);
   const angle = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2])));
   const km = angle * R_EARTH;
   const minutes = schedules[origin + '-' + destination] ?? Math.round(km / 850 * 60 + 30);
+  return {o,d,A,B,angle,km,minutes};
+}
+export function blockMinutes(origin,destination){
+  return geometry(origin,destination).minutes;
+}
+export function makeRoute(origin, destination, departure) {
+  const {o,d,A,B,angle,km,minutes}=geometry(origin,destination);
   const at = t => {
     if (angle < 1e-8) return {lon:o[1]*RAD,lat:o[2]*RAD};
     const s = Math.sin(angle), a = Math.sin((1 - t) * angle) / s, b = Math.sin(t * angle) / s;
@@ -116,14 +123,14 @@ export function drawRoute(ctx, v, route, t, plane = true, marks = []) {
 }
 
 // ---- Trips: one or more legs (Network merged in) ---------------------------
-export const TRANSFER_MIN = 120;
-export function makeTrip(codes, departure) {
+export const DEFAULT_WAITS = [90,120];
+export function makeTrip(codes, departure, waits=DEFAULT_WAITS) {
   const legs = [];
   let t = departure;
   for (let i = 1; i < codes.length; i++) {
     const leg = makeRoute(codes[i - 1], codes[i], t);
     legs.push(leg);
-    t = leg.arrival + TRANSFER_MIN * 60000;
+    t = leg.arrival + (waits[i-1]??0) * 60000;
   }
   const first = legs[0], last = legs.at(-1), whole = makeRoute(codes[0], codes.at(-1), departure);
   return {codes, legs, departure, arrival: last.arrival, origin: codes[0], destination: codes.at(-1),

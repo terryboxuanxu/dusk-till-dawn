@@ -62,7 +62,7 @@ let server=http.createServer((req,res)=>{
  await page.getByRole('button',{name:'Clear To'}).click()
  await page.reload();await ready('')
  assert.equal(await page.locator('.erase').count(),0)
- await ui('find').click(); await ui('swap').click();await ui('dates').click();await ui('close').click()
+ await ui('swap').click();await ui('dates').click();await ui('close').click()
  assert.ok(await globe.evaluate(el=>!el.lastChild.getContext('2d').getImageData(0,0,el.lastChild.width,el.lastChild.height).data.some(Boolean)))
  for(const [i,code] of [[1,'HND'],[0,'DOH']]){
    await page.locator('[data-a=airport]').nth(i).click()

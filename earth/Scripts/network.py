@@ -35,3 +35,4 @@ with zipfile.ZipFile(sys.argv[3]) as z:
 (root/'timetable').mkdir(exist_ok=True)
 for letter,values in by.items():
     save('timetable/'+letter,{k:sorted(v) for k,v in values.items()})
+save('past-pairs',sorted(k for values in by.values() for k in values))

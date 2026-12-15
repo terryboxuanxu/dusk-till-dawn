@@ -24,7 +24,7 @@ let server=http.createServer((req,res)=>{
  await ui('results').waitFor();
  console.log('ready',Date.now()-start,await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name.split('/').at(-1))))
  await img('home');
- await ui('results').click();await ui('choose').waitFor();await img('times')
+ await ui('results').click();await ui('daylight').click();await ui('choose').waitFor();await img('times')
  await ui('choose').click();await ui('nose').waitFor();await img('detail')
  console.log('detail',page.url())
  await ui('nose').click();await img('nose');await ui('close').click()
@@ -33,16 +33,16 @@ let server=http.createServer((req,res)=>{
  for(const [width,height] of [[1024,768],[390,844],[360,800]]){
    await page.setViewportSize({width,height});
    await ui('home').click();await img('home'+width)
-   await ui('results').click();await img('times'+width)
+   await ui('results').click();await ui('daylight').click();await img('times'+width)
    await ui('choose').click();await img('detail'+width)
    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
  }
- await ui('find').click();await ui('results').click();await img('providers')
+ await ui('home').click();await ui('results').click();await img('providers')
  await ui('custom').click();await page.locator('input[name=time]').fill('18:45')
  await page.locator('#custom button').click();await ui('nose').waitFor();
  assert.match(page.url(),/time=18%3A45/)
  await ui('home').click();await ui('airport').click();await page.locator('#query').fill('DOH');await page.locator('[data-v=DOH]').click();
- await ui('results').click();await ui('choose').click();await img('doh');
+ await ui('results').click();await ui('daylight').click();await ui('choose').click();await img('doh');
  await ui('home').click();await page.locator('.orbit').waitFor();await img('globe')
  const links=['JFK-LHR&seat=0.AA.B789-Y-32K','LHR-JFK&seat=0.BA.A388-J-9A','LAX-HND&seat=0.NH.B789-Y-32K','JFK-LAX&seat=0.B6.A21N-Y-20F','LAX-JFK&seat=0.DL.A359-J-7A','DXB-SYD&seat=0.EK.A388-Y-50K','JFK-CDG-LHR&seat=1.BA.A20N-Y-15A','BOS-ORD&seat=0.AA.B738-Y-25A']
  for(const link of links){
