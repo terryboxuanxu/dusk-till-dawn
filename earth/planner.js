@@ -115,7 +115,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=35');
+      const {seatPage:factory}=await import('./seat.js?v=36');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}

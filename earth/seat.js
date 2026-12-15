@@ -6,7 +6,7 @@ import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=1';
 import {AIRLINES, CITY} from './airlines.js?v=5';
 import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=6';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=11';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=12';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;

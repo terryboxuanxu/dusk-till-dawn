@@ -76,7 +76,7 @@ function tube(a, b, r, seg = 8) {
 function part(g, {m, k = 1, ao = true} = {}) {
   if (m) g.applyMatrix4(m);
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) col.fill((ao ? .58 + .42 * smooth(.02, .62, p.getY(i)) : 1) * k, i * 3, i * 3 + 3);
+  for (let i = 0; i < p.count; i++) col.fill((ao === 'soft' ? .84 + .16 * smooth(0, .5, p.getY(i)) : ao ? .58 + .42 * smooth(.02, .62, p.getY(i)) : 1) * k, i * 3, i * 3 + 3);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
 }
 function merge(list) {
@@ -265,6 +265,18 @@ function textures() {
       x.fillStyle = '#808080'; x.fillRect(0, 0, w, h);
       for (let i = 0; i < w; i += 4) for (let j = 0; j < h; j += 4) { const o = ((i + j) >> 2) & 1; x.fillStyle = o ? '#a4a4a4' : '#5c5c5c'; x.fillRect(i, j, 4, 2); x.fillStyle = o ? '#606060' : '#a0a0a0'; x.fillRect(i, j + 2, 4, 2); }
     }, {repeat: [8, 8], srgb: false}),
+    // fingerprints and wear on glossy plastic, as a roughness map: reflections break up instead of looking painted on
+    smudge: canvasTex(256, 256, (x, w, h) => {
+      x.fillStyle = 'rgb(222,222,222)'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) {
+        const r = 6 + Math.random() * 42, cx = Math.random() * w, cy = Math.random() * h, v = 165 + Math.random() * 90 | 0, g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, `rgba(${v},${v},${v},.55)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }, {repeat: [.6, .6], srgb: false}),
+    brushed: canvasTex(256, 64, (x, w, h) => {
+      x.fillStyle = 'rgb(190,190,190)'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 420; i++) { const v = 130 + Math.random() * 125 | 0; x.fillStyle = `rgba(${v},${v},${v},.4)`; x.fillRect(0, Math.random() * h, w, .5 + Math.random()); }
+    }, {repeat: [2, 6], srgb: false}),
     mottle: canvasTex(256, 256, (x, w, h) => noise(x, w, h, '#e6e6e6', .14, 16000, 1.5), {repeat: [3, 3]}),
     grain: canvasTex(256, 256, (x, w, h) => noise(x, w, h, '#808080', .5, 26000, 1.2), {repeat: [5, 5], srgb: false}),
     carpet: canvasTex(512, 512, (x, w, h) => {
@@ -306,17 +318,22 @@ function textures() {
     glow: canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); })
   };
 }
-// a generated cabin-like room for reflections: lit coves, window rows and a dark floor (no HDRI files)
+// A generated cabin-like room for reflections (no HDRI files): bright cove lines and downlights, rows of windows,
+// pale bins and a dark floor, in HDR so glossy surfaces pick up real highlights. The probe sits at seated eye height.
 function cabinEnvironment(renderer) {
-  const env = new THREE.Scene(), basic = c => new THREE.MeshBasicMaterial({color: c, side: THREE.DoubleSide});
-  const tubeM = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 40, 24, 1, true), new THREE.MeshBasicMaterial({color: '#aaa49b', side: THREE.BackSide}));
-  tubeM.rotation.z = Math.PI / 2; env.add(tubeM);
-  const box = (c, x, y, z, s) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), basic(c)); m.position.set(x, y, z); env.add(m); };
-  box('#ffffff', 0, 3.3, 1.3, [40, .15, .6]); box('#ffffff', 0, 3.3, -1.3, [40, .15, .6]);
-  box('#fff0dc', 0, 1.6, 3.7, [40, .12, .3]); box('#fff0dc', 0, 1.6, -3.7, [40, .12, .3]);
-  for (let x = -18; x < 18; x += 1.1) { box('#dfeaff', x, .2, 3.9, [.5, .8, .1]); box('#dfeaff', x, .2, -3.9, [.5, .8, .1]); }
-  box('#2c2a28', 0, -2.4, 0, [40, .1, 8]);
-  const pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(env, .03).texture;
+  const env = new THREE.Scene(), hdr = (r, g, b) => new THREE.MeshBasicMaterial({color: new THREE.Color(r, g, b), side: THREE.DoubleSide});
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 32, 1, true), new THREE.MeshBasicMaterial({color: new THREE.Color(.52, .5, .47), side: THREE.BackSide}));
+  shell.rotation.z = Math.PI / 2; env.add(shell);
+  const box = (m, x, y, z, sz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(...sz), m); o.position.set(x, y - 1.2, z); env.add(o); };
+  box(hdr(1.1, 1.08, 1.04), 0, 2.72, 0, [40, .1, 2.2]);
+  for (const z of [-1.15, 1.15]) box(hdr(9, 8.4, 7.4), 0, 2.46, z, [40, .05, .12]);
+  for (const z of [-2.5, 2.5]) box(hdr(3.2, 3.0, 2.7), 0, 1.74, z, [40, .05, .16]);
+  for (const z of [-1.95, 1.95]) box(hdr(.9, .89, .87), 0, 1.98, z, [40, .44, .86]);
+  for (let x = -18; x < 18; x += .66) for (const z of [-2.92, 2.92]) box(hdr(4.6, 5.2, 6.2), x, 1.15, z, [.26, .4, .04]);
+  for (let x = -18; x < 18; x += .82) for (const z of [-1.9, 0, 1.9]) box(hdr(.15, .155, .17), x, .7, z, [.26, 1.1, 1.3]);
+  for (let x = -18; x < 18; x += 1.6) box(hdr(8, 7.5, 6.6), x, 2.66, 0, [.14, .02, .14]);
+  box(hdr(.11, .105, .1), 0, -.05, 0, [40, .1, 8]);
+  const pm = new THREE.PMREMGenerator(renderer), tex = pm.fromScene(env, .02).texture;
   pm.dispose(); env.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   return tex;
 }
@@ -388,95 +405,104 @@ function pod(W, P, aisle, Q, first) {
 }
 
 // ---------- galleys, lavatories and the flight deck door ----------
+const pm = (g, o = {}) => part(g, {ao: 'soft', ...o});
 // Origin on the floor at the middle of the front face, facing +x, width along z, depth d behind the face.
 function lavatory(w, d, h) {
-  const out = {mon: [], door: [], dark: [], metal: [], vacant: [], sign: []};
-  out.mon.push(part(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
+  const out = {mon: [], door: [], seam: [], dark: [], metal: [], vacant: [], sign: []};
+  out.mon.push(pm(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
   const dw = Math.min(.62, w - .14), dh = 1.86;
-  out.dark.push(part(new THREE.BoxGeometry(.006, dh + .04, dw + .04).translate(.002, (dh + .04) / 2 + .01, 0), {ao: false, k: .7}));
-  for (const s of [-1, 1]) out.door.push(part(rbox(.024, dh, dw / 2 - .005, .008, QS).translate(.012, dh / 2 + .03, s * dw / 4)));
-  out.dark.push(part(rbox(.012, .07, dw * .5, .004, QS).translate(.026, .17, 0)));
-  out.metal.push(part(rbox(.03, .026, .13, .008, QS).translate(.034, 1.04, -dw * .3)));
-  out.metal.push(part(rbox(.012, .1, .05, .004, QS).translate(.026, .72, dw * .32)));
-  out.vacant.push(part(new THREE.BoxGeometry(.008, .026, .072).translate(.026, 1.27, -dw * .3), {ao: false}));
-  out.sign.push(part(new THREE.PlaneGeometry(.22, .11).rotateY(Math.PI / 2).translate(.003, dh + .15, 0), {ao: false}));
+  out.seam.push(pm(new THREE.BoxGeometry(.004, dh + .014, dw + .014).translate(.002, (dh + .014) / 2 + .023, 0), {ao: false}));
+  for (const s of [-1, 1]) out.door.push(pm(rbox(.024, dh, dw / 2 - .005, .008, QS).translate(.012, dh / 2 + .03, s * dw / 4)));
+  out.dark.push(pm(rbox(.012, .07, dw * .5, .004, QS).translate(.026, .17, 0)));
+  out.metal.push(pm(rbox(.03, .026, .13, .008, QS).translate(.034, 1.04, -dw * .3)));
+  out.metal.push(pm(rbox(.012, .1, .05, .004, QS).translate(.026, .72, dw * .32)));
+  out.vacant.push(pm(new THREE.BoxGeometry(.008, .026, .072).translate(.026, 1.27, -dw * .3), {ao: false}));
+  out.sign.push(pm(new THREE.PlaneGeometry(.22, .11).rotateY(Math.PI / 2).translate(.003, dh + .15, 0), {ao: false}));
   return out;
 }
-function closet(w, d, h, jump) {
-  const out = {mon: [], dark: [], metal: [], seat: []};
-  out.mon.push(part(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
+function closet(w, d, h, jump, plain) {
+  const out = {mon: [], seam: [], dark: [], metal: [], seat: []};
+  out.mon.push(pm(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
   const dw = Math.min(.55, w - .1);
   if (jump && w > .52) {
     // a cabin crew jumpseat, folded up against the monument, with its harness
-    out.dark.push(part(rbox(.03, 1.0, .5, .01, QS).translate(.015, .98, 0)));
-    out.seat.push(part(rbox(.07, .44, .44, .025, QS).translate(.06, .78, 0)), part(rbox(.05, .5, .44, .02, QS).translate(.055, 1.25, 0)));
-    for (const sd of [-1, 1]) out.dark.push(part(new THREE.BoxGeometry(.01, .62, .04).translate(.083, 1.18, sd * .11)));
-    out.metal.push(part(rbox(.02, .05, .08, .008, QS).translate(.09, .94, 0)));
-  } else if (dw > .2) {
-    out.dark.push(part(new THREE.BoxGeometry(.006, 1.84, dw).translate(.002, .95, 0), {ao: false, k: .7}));
-    out.mon.push(part(rbox(.02, 1.8, dw - .016, .008, QS).translate(.01, .95, 0)));
-    out.metal.push(part(rbox(.026, .12, .022, .008, QS).translate(.03, 1.05, dw / 2 - .07)));
+    out.dark.push(pm(rbox(.03, 1.0, .5, .01, QS).translate(.015, .98, 0)));
+    out.seat.push(pm(rbox(.07, .44, .44, .025, QS).translate(.06, .78, 0)), pm(rbox(.05, .5, .44, .02, QS).translate(.055, 1.25, 0)));
+    for (const sd of [-1, 1]) out.dark.push(pm(new THREE.BoxGeometry(.01, .62, .04).translate(.083, 1.18, sd * .11)));
+    out.metal.push(pm(rbox(.02, .05, .08, .008, QS).translate(.09, .94, 0)));
+  } else if (dw > .2 && !plain) {
+    out.seam.push(pm(new THREE.BoxGeometry(.004, 1.814, dw - .002).translate(.002, .95, 0), {ao: false}));
+    out.mon.push(pm(rbox(.02, 1.8, dw - .016, .008, QS).translate(.01, .95, 0)));
+    out.metal.push(pm(rbox(.026, .12, .022, .008, QS).translate(.03, 1.05, dw / 2 - .07)));
   }
+  return out;
+}
+// two lavatories side by side, with a closet between them on a wide block
+function lavPair(w, d, h) {
+  const out = {}, put = (k, M) => { for (const [n, l] of Object.entries(k)) (out[n] ||= []).push(...l.map(g => g.applyMatrix4(M))); };
+  const lw = Math.min(1.05, w / 2);
+  put(lavatory(lw, d, h), T(0, 0, w / 2 - lw / 2)); put(lavatory(lw, d, h), T(0, 0, -w / 2 + lw / 2));
+  if (w - 2 * lw > .15) put(closet(w - 2 * lw, d, h, false, true), T(0, 0, 0));
   return out;
 }
 // Carts below the work deck, a recessed work area with a beverage maker, ovens and stowage units above.
 function galley(w, d, h) {
-  const out = {gal: [], steel: [], dark: [], red: [], oven: [], back: [], light: [], lit: []};
+  const out = {gal: [], steel: [], seam: [], dark: [], red: [], oven: [], back: [], light: [], lit: []};
   const yC = .97, yU = 1.35, rec = .32;
-  out.gal.push(part(rbox(d, yC, w, .02, QS).translate(-d / 2, yC / 2, 0)));
-  out.back.push(part(rbox(d - rec, yU - yC + .04, w - .04, .01, QS).translate(-rec - (d - rec) / 2, (yC + yU) / 2, 0)));
-  out.gal.push(part(rbox(d, h - yU, w, .02, QS).translate(-d / 2, (yU + h) / 2, 0)));
-  for (const s of [-1, 1]) out.gal.push(part(rbox(rec, yU - yC, .03, .008, QS).translate(-rec / 2, (yC + yU) / 2, s * (w / 2 - .015))));
-  out.steel.push(part(rbox(rec + .06, .03, w - .03, .008, QS).translate(-rec / 2 + .03, yC + .015, 0)));
+  out.gal.push(pm(rbox(d, yC, w, .02, QS).translate(-d / 2, yC / 2, 0)));
+  out.back.push(pm(rbox(d - rec, yU - yC + .04, w - .04, .01, QS).translate(-rec - (d - rec) / 2, (yC + yU) / 2, 0)));
+  out.gal.push(pm(rbox(d, h - yU, w, .02, QS).translate(-d / 2, (yU + h) / 2, 0)));
+  for (const s of [-1, 1]) out.gal.push(pm(rbox(rec, yU - yC, .03, .008, QS).translate(-rec / 2, (yC + yU) / 2, s * (w / 2 - .015))));
+  out.steel.push(pm(rbox(rec + .06, .03, w - .03, .008, QS).translate(-rec / 2 + .03, yC + .015, 0)));
   // full-size carts, each with a push bar, a red latch and a card holder
   const n = Math.max(1, Math.floor((w - .08) / .31));
   for (let i = 0; i < n; i++) {
     const z = (i - (n - 1) / 2) * .31;
-    out.dark.push(part(new THREE.BoxGeometry(.004, .9, .306).translate(.001, .47, z), {ao: false, k: .6}));
-    out.steel.push(part(rbox(.03, .87, .29, .012, QS).translate(.017, .46, z)));
-    out.steel.push(part(tube(V(.05, .84, z - .11), V(.05, .84, z + .11), .009, 6)), part(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z - .11)), part(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z + .11)));
-    out.red.push(part(rbox(.014, .04, .04, .007, QS).translate(.037, .64, z)));
-    out.dark.push(part(rbox(.008, .07, .15, .004, QS).translate(.034, .3, z)));
+    out.seam.push(pm(new THREE.BoxGeometry(.004, .884, .298).translate(.001, .46, z), {ao: false}));
+    out.steel.push(pm(rbox(.03, .87, .29, .012, QS).translate(.017, .46, z)));
+    out.steel.push(pm(tube(V(.05, .84, z - .11), V(.05, .84, z + .11), .009, 6)), pm(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z - .11)), pm(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z + .11)));
+    out.red.push(pm(rbox(.014, .04, .04, .007, QS).translate(.037, .64, z)));
+    out.dark.push(pm(rbox(.008, .07, .15, .004, QS).translate(.034, .3, z)));
   }
   // the work area: a beverage maker and a coffee pot on the deck, a strip light under the ovens
   for (const zz of n > 3 ? [-w * .28, w * .18] : [-w * .2]) {
-    out.steel.push(part(rbox(.22, .27, .24, .02, QS).translate(-rec + .13, yC + .03 + .135, zz)));
-    out.dark.push(part(rbox(.01, .11, .14, .004, QS).translate(-rec + .245, yC + .2, zz)));
-    out.lit.push(part(new THREE.BoxGeometry(.006, .012, .012).translate(-rec + .252, yC + .12, zz + .05), {ao: false}));
-    out.dark.push(part(new THREE.CylinderGeometry(.055, .05, .14, 12).translate(-rec + .14, yC + .1, zz + .2)));
+    out.steel.push(pm(rbox(.22, .27, .24, .02, QS).translate(-rec + .13, yC + .03 + .135, zz)));
+    out.dark.push(pm(rbox(.01, .11, .14, .004, QS).translate(-rec + .245, yC + .2, zz)));
+    out.lit.push(pm(new THREE.BoxGeometry(.006, .012, .012).translate(-rec + .252, yC + .12, zz + .05), {ao: false}));
+    out.dark.push(pm(new THREE.CylinderGeometry(.055, .05, .14, 12).translate(-rec + .14, yC + .1, zz + .2)));
   }
-  out.light.push(part(new THREE.BoxGeometry(.03, .008, w - .1).translate(-.04, yU - .008, 0), {ao: false}));
+  out.light.push(pm(new THREE.BoxGeometry(.03, .008, w - .1).translate(-.04, yU - .008, 0), {ao: false}));
   // ovens and beverage makers along the upper face
   const no = Math.max(1, Math.round(w / .5)), ow = w / no;
   for (let i = 0; i < no; i++) {
     const z = (i - (no - 1) / 2) * ow;
-    out.steel.push(part(rbox(.024, .36, ow - .05, .012, QS).translate(.012, yU + .21, z)));
+    out.steel.push(pm(rbox(.024, .36, ow - .05, .012, QS).translate(.012, yU + .21, z)));
     if (i % 2 === 0 || no === 1) {
-      out.oven.push(part(rbox(.012, .24, ow - .17, .01, QS).translate(.028, yU + .2, z)));
-      out.steel.push(part(tube(V(.05, yU + .36, z - (ow - .22) / 2), V(.05, yU + .36, z + (ow - .22) / 2), .008, 6)));
+      out.oven.push(pm(rbox(.012, .24, ow - .17, .01, QS).translate(.028, yU + .2, z)));
+      out.steel.push(pm(tube(V(.05, yU + .36, z - (ow - .22) / 2), V(.05, yU + .36, z + (ow - .22) / 2), .008, 6)));
     } else {
-      out.dark.push(part(rbox(.012, .13, ow * .5, .006, QS).translate(.028, yU + .25, z)));
-      for (const k of [-1, 0, 1]) out.lit.push(part(new THREE.BoxGeometry(.006, .012, .012).translate(.036, yU + .13, z + k * .04), {ao: false}));
+      out.dark.push(pm(rbox(.012, .13, ow * .5, .006, QS).translate(.028, yU + .25, z)));
+      for (const k of [-1, 0, 1]) out.lit.push(pm(new THREE.BoxGeometry(.006, .012, .012).translate(.036, yU + .13, z + k * .04), {ao: false}));
     }
   }
   // standard stowage units up to the ceiling, each with a red turn latch
   const y0 = yU + .42, nu = Math.max(1, Math.floor(w / .3)), uw = w / nu;
   for (let y = y0; y + .2 < h - .02; y += .22) for (let i = 0; i < nu; i++) {
     const z = (i - (nu - 1) / 2) * uw;
-    out.gal.push(part(rbox(.018, .2, uw - .03, .006, QS).translate(.009, y + .1, z)));
-    out.red.push(part(rbox(.012, .03, .03, .006, QS).translate(.022, y + .1, z + uw * .32)));
+    out.gal.push(pm(rbox(.018, .2, uw - .03, .006, QS).translate(.009, y + .1, z)));
+    out.red.push(pm(rbox(.012, .03, .03, .006, QS).translate(.022, y + .1, z + uw * .32)));
   }
   return out;
 }
 // the reinforced flight deck door in the forward bulkhead, with its viewer and lever
 function deckDoor(dw) {
-  const out = {dark: [], deck: [], metal: []};
-  out.dark.push(part(rbox(.04, 2.06, dw + .1, .012, QS).translate(.02, 1.03, 0), {ao: false, k: .8}));
-  out.deck.push(part(rbox(.06, 1.98, dw, .014, QS).translate(.05, 1.0, 0)));
-  out.dark.push(part(rbox(.012, .13, dw - .3, .004, QS).translate(.081, .24, 0)));
-  out.dark.push(part(new THREE.CylinderGeometry(.014, .014, .012, 14).rotateZ(Math.PI / 2).translate(.083, 1.58, 0)));
-  out.metal.push(part(rbox(.034, .032, .17, .01, QS).translate(.097, 1.04, -dw / 2 + .13)), part(rbox(.012, .12, .06, .006, QS).translate(.083, 1.04, -dw / 2 + .07)));
-  out.metal.push(part(rbox(.012, .05, .2, .006, QS).translate(.082, 1.86, 0)));
+  const out = {dark: [], seam: [], deck: [], metal: []};
+  out.seam.push(pm(rbox(.03, 2.02, dw + .04, .008, QS).translate(.02, 1.01, 0), {ao: false}));
+  out.deck.push(pm(rbox(.06, 1.98, dw, .014, QS).translate(.05, 1.0, 0)));
+  out.dark.push(pm(rbox(.012, .13, dw - .3, .004, QS).translate(.081, .24, 0)));
+  out.dark.push(pm(new THREE.CylinderGeometry(.014, .014, .012, 14).rotateZ(Math.PI / 2).translate(.083, 1.58, 0)));
+  out.metal.push(pm(rbox(.034, .032, .17, .01, QS).translate(.097, 1.04, -dw / 2 + .13)), pm(rbox(.012, .12, .06, .006, QS).translate(.083, 1.04, -dw / 2 + .07)));
+  out.metal.push(pm(rbox(.012, .05, .2, .006, QS).translate(.082, 1.86, 0)));
   return out;
 }
 
@@ -499,7 +525,7 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
   scene.add(hemi, down, down.target, bounce, bounce.target, sun, sun.target);
   const TX = textures();
 
-  let group = null, mats = null, cfg = null, panes = [], hi = [], shades = [], viewTex = null, otherTex = null, hovered = null;
+  let blockers = [], group = null, mats = null, cfg = null, panes = [], hi = [], shades = [], viewTex = null, otherTex = null, hovered = null;
   let yaw = 0, pitch = -.05, base = V(), dirty = true, raf = 0, anim = null, openWin = null;
   const winState = {shade: 0, tint: 0}; // the chosen window, as set in the window view
   const mood = {}, moodTo = {};
@@ -508,23 +534,26 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
 
   function materials(o) {
     const std = p => new THREE.MeshStandardMaterial(p), basic = p => new THREE.MeshBasicMaterial(p);
+    // phones get the same look without the second specular lobe
+    const PHYS = ['clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'sheenColor'];
+    const phys = p => low ? std(Object.fromEntries(Object.entries(p).filter(([k]) => !PHYS.includes(k)))) : new THREE.MeshPhysicalMaterial(p);
     const seat = new THREE.Color(o.seat || '#2e3a52');
     return {
-      wall: std({color: '#eeece7', roughness: .6, vertexColors: true, emissive: '#000000', emissiveMap: TX.wash, shadowSide: THREE.DoubleSide}),
-      reveal: std({color: '#f4f3ef', roughness: .36, vertexColors: true, shadowSide: THREE.DoubleSide}),
-      bin: std({color: '#f6f5f2', roughness: .3, envMapIntensity: .8}),
-      ceil: std({color: '#ffffff', map: TX.panel, roughness: .75, emissive: '#000000', emissiveMap: TX.ceil, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide}),
-      panel: std({color: '#d6d4cf', roughness: .5}),
-      plastic: std({color: '#dedcd7', roughness: .48, vertexColors: true}),
-      dark: std({color: '#2b2e34', roughness: .42, metalness: .25, vertexColors: true}),
-      metal: std({color: '#c3c7cc', roughness: .26, metalness: .9, vertexColors: true}),
-      fabric: std({color: seat, roughness: .92, map: TX.mottle, bumpMap: TX.weave, bumpScale: .8, vertexColors: true}),
-      leather: std({color: seat.clone().multiplyScalar(1.12), roughness: .46, bumpMap: TX.grain, bumpScale: .25, vertexColors: true}),
+      wall: std({color: '#f0eee9', roughness: .46, roughnessMap: TX.smudge, vertexColors: true, emissive: '#000000', emissiveMap: TX.wash, shadowSide: THREE.DoubleSide}),
+      reveal: phys({color: '#f6f5f1', roughness: .28, clearcoat: .35, clearcoatRoughness: .2, envMapIntensity: 1.3, vertexColors: true, shadowSide: THREE.DoubleSide}),
+      bin: phys({color: '#f8f7f4', roughness: .24, roughnessMap: TX.smudge, clearcoat: .6, clearcoatRoughness: .14, envMapIntensity: 1.6}),
+      ceil: std({color: '#ffffff', map: TX.panel, roughness: .6, emissive: '#000000', emissiveMap: TX.ceil, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide}),
+      panel: std({color: '#d9d7d2', roughness: .34}),
+      plastic: phys({color: '#e2e0db', roughness: .34, clearcoat: .3, clearcoatRoughness: .2, vertexColors: true}),
+      dark: phys({color: '#2d3036', roughness: .32, metalness: .15, clearcoat: .35, clearcoatRoughness: .22, vertexColors: true}),
+      metal: std({color: '#cfd3d8', roughness: .16, metalness: .95, envMapIntensity: 1.3, vertexColors: true}),
+      fabric: phys({color: seat, roughness: .9, map: TX.mottle, bumpMap: TX.weave, bumpScale: .8, sheen: .6, sheenRoughness: .55, sheenColor: seat.clone().lerp(new THREE.Color('#ffffff'), .45), vertexColors: true}),
+      leather: phys({color: seat.clone().multiplyScalar(1.12), roughness: .4, bumpMap: TX.grain, bumpScale: .25, clearcoat: .25, clearcoatRoughness: .35, vertexColors: true}),
       cover: std({color: '#e2dfd8', roughness: .88, bumpMap: TX.weave, bumpScale: .4, vertexColors: true}),
-      shell: std({color: o.cabin === 'Y' ? '#c9c9c8' : '#e6e0d6', roughness: .5, vertexColors: true}),
-      arm: std({color: '#55595f', roughness: .5, metalness: .1, vertexColors: true}),
-      wood: std({color: '#ffffff', map: TX.wood, roughness: .42, vertexColors: true}),
-      screen: std({color: '#020304', roughness: .18, metalness: .1, emissive: '#ffffff', emissiveMap: TX.screen, emissiveIntensity: .5}),
+      shell: phys({color: o.cabin === 'Y' ? '#cecdcb' : '#e9e3d9', roughness: .3, roughnessMap: TX.smudge, clearcoat: .45, clearcoatRoughness: .18, envMapIntensity: 1.4, vertexColors: true}),
+      arm: phys({color: '#585c62', roughness: .36, metalness: .1, clearcoat: .25, clearcoatRoughness: .3, vertexColors: true}),
+      wood: phys({color: '#ffffff', map: TX.wood, roughness: .34, clearcoat: .85, clearcoatRoughness: .07, vertexColors: true}),
+      screen: phys({color: '#020304', roughness: .08, metalness: .2, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.8, emissive: '#ffffff', emissiveMap: TX.screen, emissiveIntensity: .5}),
       shade: std({color: '#e9e7e1', roughness: .8, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide}),
       glass: std({color: '#ffffff', transparent: true, opacity: .13, roughness: .04, metalness: .1, envMapIntensity: 2.2, depthWrite: false}),
       pane: [basic({color: '#ffffff', toneMapped: false}), basic({color: '#ffffff', toneMapped: false})],
@@ -535,17 +564,18 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       contact: basic({map: TX.contact, transparent: true, depthWrite: false, opacity: .55}),
       lit: basic({color: '#fff1c9', transparent: true, opacity: 0, toneMapped: false}),
       glow: basic({map: TX.glow, color: '#ffd9a0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}),
-      bulk: std({color: '#e4e0d8', roughness: .6}),
-      mon: std({color: '#ebe8e2', roughness: .5, vertexColors: true}),
-      door: std({color: '#ecebe7', roughness: .46, vertexColors: true}),
-      deck: std({color: '#d3d0ca', roughness: .4, vertexColors: true}),
-      gal: std({color: '#d8dadd', roughness: .36, metalness: .3, vertexColors: true}),
-      back: std({color: '#9a9ea4', roughness: .5, metalness: .2, vertexColors: true}),
-      steel: std({color: '#c4c9ce', roughness: .26, metalness: .85, vertexColors: true}),
-      red: std({color: '#c3342b', roughness: .45, vertexColors: true}),
-      oven: std({color: '#10151b', roughness: .1, metalness: .5, envMapIntensity: 1.6, vertexColors: true}),
-      doorGlass: std({color: '#3c4b5e', roughness: .05, metalness: .3, envMapIntensity: 2, vertexColors: true}),
-      vinyl: std({color: '#5a5e65', roughness: .6, bumpMap: TX.grain, bumpScale: .12}),
+      bulk: std({color: '#e8e4dc', roughness: .42}),
+      mon: phys({color: '#f3f1ec', roughness: .3, roughnessMap: TX.smudge, clearcoat: .45, clearcoatRoughness: .2, envMapIntensity: 1.4, vertexColors: true}),
+      door: phys({color: '#f2f0eb', roughness: .3, roughnessMap: TX.smudge, clearcoat: .45, clearcoatRoughness: .2, envMapIntensity: 1.4, vertexColors: true}),
+      deck: phys({color: '#dbd8d2', roughness: .28, clearcoat: .55, clearcoatRoughness: .14, vertexColors: true}),
+      gal: phys({color: '#dfe1e4', roughness: .26, roughnessMap: TX.smudge, metalness: .35, clearcoat: .35, clearcoatRoughness: .18, vertexColors: true}),
+      back: std({color: '#a7abb1', roughness: .32, roughnessMap: TX.brushed, metalness: .55, vertexColors: true}),
+      steel: std({color: '#d3d7dc', roughness: .2, roughnessMap: TX.brushed, metalness: .92, envMapIntensity: 1.6, vertexColors: true}),
+      red: phys({color: '#c3342b', roughness: .32, clearcoat: .5, clearcoatRoughness: .15, vertexColors: true}),
+      oven: phys({color: '#0e1217', roughness: .05, metalness: .4, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 1.8, vertexColors: true}),
+      doorGlass: phys({color: '#2f3c4c', roughness: .04, metalness: .3, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 2, vertexColors: true}),
+      vinyl: phys({color: '#60646a', roughness: .38, bumpMap: TX.grain, bumpScale: .1, clearcoat: .4, clearcoatRoughness: .28}),
+      seam: std({color: '#8c8f94', roughness: .55, vertexColors: true}),
       vacant: basic({color: '#3fe08a', toneMapped: false}),
       sign: basic({map: TX.lav, toneMapped: false}),
       light: basic({color: '#fff0d6', toneMapped: false}),
@@ -562,7 +592,7 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
   function build(o) {
     const t0 = performance.now();
     if (group) { scene.remove(group); group.traverse(m => m.geometry?.dispose()); for (const m of Object.values(mats)) [].concat(m).forEach(x => x.dispose()); }
-    group = new THREE.Group(); scene.add(group); panes = []; hi = []; shades = []; hovered = null; openWin = null;
+    group = new THREE.Group(); scene.add(group); panes = []; hi = []; shades = []; blockers = []; hovered = null; openWin = null;
     mats = materials(o);
     const S = BODY[o.body] || BODY.wide, F = FAMILY[TYPE_FAMILY[o.type] || BODY_FAMILY[o.body]] || FAMILY.b777, sec = section(S);
     // One longitudinal coordinate system per deck. Never close a class boundary.
@@ -622,6 +652,34 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     stops.unshift(end(first, fi >= 0 ? DOOR.list[fi] : x0 + MD + 1.0, (fi >= 0 ? doorName(fi) + ' · ' : '') + 'Galley and lavatory'));
     if (fi >= 0 && !o.upper) stops.unshift({x: x0 + MD - .12, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Flight deck door'});
     stops.push(end(last, ri >= 0 ? Math.max(seatBack + .3, Math.min(DOOR.list[ri], bayOf(DOOR.list[ri]).b + .02 - .95)) : x1 - MD - .45, (ri >= 0 ? doorName(ri) + ' · ' : '') + 'Aft galley'));
+    // Mid-cabin monuments on wide bodies: lavatories beside the door crossovers, galleys between classes.
+    // Each open stretch between two rows keeps a crossover at its doors (or its middle); blocks fill the rest.
+    const mids = [], sideMon = [], centerMon = [], secOf = c => sections.find(t => t.o.cabin === c);
+    const ext = g => [Math.min(g.a, g.b), Math.max(g.a, g.b)];
+    if (!narrow) for (let i = 0; i + 1 < seats.length; i++) {
+      const A = seats[i], B = seats[i + 1], SA = secOf(A.cabin), SB = secOf(B.cabin);
+      const a = A.x + Math.max(.5, A.P * .36), b = B.x - Math.max(.78, B.P * .66 + .1);
+      if (b - a < .9 || SA.ng !== 3 || SB.ng !== 3) continue;
+      // a short door crossover keeps an 80 cm passage at the end nearer the door, so a lavatory block still fits
+      const doors = bays.filter(D => D.d > a - .6 && D.d < b + .6), short = b - a < 2.6;
+      const pass = doors.map(D => short ? (D.d < (a + b) / 2 ? [a, a + .8] : [b - .8, b]) : [D.d - .45, D.d + .45]);
+      if (!doors.length && b - a >= 3.2) pass.push([(a + b) / 2 - .5, (a + b) / 2 + .5]);
+      const centre = minus([[a, b]], pass).flatMap(([u, v]) => { if (v - u <= 2.6) return [[u, v]]; const m = (u + v) / 2; pass.push([m - .5, m + .5]); return [[u, m - .5], [m + .5, v]]; }).filter(([u, v]) => v - u >= .9);
+      const side = minus(minus([[a, b]], pass), doors.map(D => [D.a - .05, D.b + .05])).filter(([u, v]) => v - u >= .95);
+      const [cA0, cA1] = ext(SA.gz[1]), [cB0, cB1] = ext(SB.gz[1]);
+      mids.push({a, b, door: doors.length > 0, pass, centre, side, lo: Math.max(cA0, cB0), hi: Math.min(cA1, cB1),
+        zl: Math.max(ext(SA.gz[0])[0], ext(SB.gz[0])[0]), zr: Math.min(ext(SA.gz[2])[1], ext(SB.gz[2])[1])});
+      centerMon.push(...centre); sideMon.push(...side);
+    }
+    // no crossing through a block; every crossover gets a stop
+    for (const st of stops) if (st.cross && centerMon.some(([u, v]) => st.x > u - .3 && st.x < v + .3)) st.cross = false;
+    for (const m of mids) for (const [u, v] of m.pass) {
+      const c = (u + v) / 2;
+      if (c < m.a - .6 || c > m.b + .6 || stops.some(st => st.cross && st.x > u - .05 && st.x < v + .05)) continue;
+      let k = stops.findIndex(st => st.x > c); if (k < 0) k = stops.length;
+      const pv = stops[k - 1] || stops[0], nx = stops[k] || pv;
+      stops.splice(k, 0, {x: c, aisleZ: pv.aisleZ, cross: pv.aisleZ.length === 2, from: pv.cabin ?? pv.to, to: nx.cabin ?? nx.from, label: m.door ? undefined : 'Galley'});
+    }
     for (const st of stops) if (!st.label && st.row === undefined) { const b = bays.find(b => st.x > b.a - .3 && st.x < b.b + .3); if (b) st.label = doorName(b.i); }
     cfg={...o,x0,x1,stops};
 
@@ -683,12 +741,11 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     applyShades();
 
     // ----- overhead bins in 1.06 m segments, with door seams and latches -----
-    const segL = 1.06, binSpans = [];
-    for (const [a, b] of minus([[Math.max(x0 + MD, seatFront - .3), Math.min(x1 - MD, seatBack + .3)]], bays.map(B => [B.a - .02, B.b + .02]))) {
-      const n = Math.floor((b - a) / segL + .02); if (n < 1) continue;
-      const c = (a + b) / 2; binSpans.push([c - n * segL / 2, c + n * segL / 2, n]);
-    }
-    const bx = binSpans.flatMap(([a, , n]) => [...Array(n)].map((_, i) => a + segL * (i + .5)));
+    const segL = 1.06, binZone = minus([[Math.max(x0 + MD, seatFront - .3), Math.min(x1 - MD, seatBack + .3)]], bays.map(B => [B.a - .02, B.b + .02]));
+    const fit = zones => zones.flatMap(([a, b]) => { const n = Math.floor((b - a) / segL + .02); if (n < 1) return []; const c = (a + b) / 2; return [[c - n * segL / 2, c + n * segL / 2, n]]; });
+    const runs = l => l.flatMap(([a, , n]) => [...Array(n)].map((_, i) => a + segL * (i + .5)));
+    const binSpans = fit(minus(binZone, sideMon.map(([u, v]) => [u - .02, v + .02]))), cSpans = fit(minus(binZone, centerMon.map(([u, v]) => [u - .02, v + .02])));
+    const bx = runs(binSpans), cx = runs(cSpans);
     const handle = [], panelG = [], coveG = [], washG = [];
     for (const σ of [1, -1]) {
       const zTop = sec.wz(S.binHi + .05), u = v => σ * v, sh = new THREE.Shape();
@@ -715,9 +772,9 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       sh.lineTo(-h + .02, y1); sh.quadraticCurveTo(-h - .05, (y0 + y1) / 2, -h - .015, y0 + .06); sh.quadraticCurveTo(-h - .01, y0, -h + .06, y0);
       const g = new THREE.ExtrudeGeometry(sh, {depth: segL - .014, bevelEnabled: true, bevelSize: .005, bevelThickness: .005, bevelSegments: 2, curveSegments: Q.curve + 2});
       g.rotateY(-Math.PI / 2); g.computeBoundingBox(); const bb = g.boundingBox; g.translate(-(bb.min.x + bb.max.x) / 2, 0, 0);
-      inst(g, mats.bin, bx.map(x => T(x, 0, 0)));
-      for (const x of bx) for (const sd of [-1, 1]) handle.push(T(x, y0 + .046, sd * (h + .03)));
-      for (const [a, b] of binSpans) panelG.push(rbox(b - a, .012, cw - .16, .004, Q).translate((a + b) / 2, y0 - .008, 0));
+      inst(g, mats.bin, cx.map(x => T(x, 0, 0)));
+      for (const x of cx) for (const sd of [-1, 1]) handle.push(T(x, y0 + .046, sd * (h + .03)));
+      for (const [a, b] of cSpans) panelG.push(rbox(b - a, .012, cw - .16, .004, Q).translate((a + b) / 2, y0 - .008, 0));
       cBot = y0;
     }
     inst(part(rbox(.15, .022, .02, .006, QS), {ao: false}), mats.dark, handle, {cast: false});
@@ -789,9 +846,29 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       put(lavatory(lavW, MD, H), T(rx, 0, sd * (gR / 2 + lavW / 2)).multiply(flip));
       if (Rw - gR / 2 - lavW > .15) put(closet(Rw - gR / 2 - lavW, MD, H, true), T(rx, 0, sd * (Rw + gR / 2 + lavW) / 2).multiply(flip));
     }
+    for (const m of mids) {
+      const W = m.hi - m.lo, zc = (m.hi + m.lo) / 2, typ = m.door ? 'lav' : 'galley';
+      const crossing = x => m.pass.some(([u, v]) => Math.abs(u - x) < .02 || Math.abs(v - x) < .02);
+      const block = d => typ === 'lav' ? lavPair(W, d, H) : galley(W, d, H);
+      for (const [u, v] of m.centre) {
+        const l = v - u, fwd = crossing(u), aft = crossing(v), atAft = k => put(k, T(v, 0, zc)), atFwd = k => put(k, T(u, 0, zc).multiply(flip));
+        if (fwd && aft && l >= 1.9) { atAft(block(l / 2)); atFwd(block(l / 2)); }
+        else if (fwd || aft) {
+          const d = Math.min(l, typ === 'lav' ? 1.05 : 1.1), rest = l - d;
+          (aft ? atAft : atFwd)(block(d));
+          if (rest > .15) (aft ? atFwd : atAft)(closet(W, rest, H, false, true));
+        } else atAft(closet(W, l, H, false, true));
+      }
+      for (const [u, v] of m.side) for (const σ of [1, -1]) {
+        const l = v - u, n = Math.max(1, Math.min(2, Math.floor(l / .95))), wl = Math.min(1.1, l / n), zE = σ > 0 ? m.zl : -m.zr, dep = Rw - zE;
+        const R = new THREE.Matrix4().makeRotationY(σ * Math.PI / 2);
+        for (let i = 0; i < n; i++) put(lavatory(wl, dep, H), T(u + wl * (i + .5), 0, σ * zE).multiply(R));
+        if (l - n * wl > .15) put(closet(l - n * wl, dep, H, false, true), T(u + n * wl + (l - n * wl) / 2, 0, σ * zE).multiply(R));
+      }
+    }
     for (const k of ['door', 'dark', 'metal', 'red']) (kit[k] ||= []).push(...doorKit[k]);
-    for (const [k, m] of [['mon', mats.mon], ['seat', mats.leather], ['door', mats.door], ['gal', mats.gal], ['back', mats.back], ['steel', mats.steel], ['dark', mats.dark], ['metal', mats.metal], ['red', mats.red], ['oven', mats.oven], ['deck', mats.deck]])
-      if (kit[k]?.length) add(merge(kit[k]), m);
+    for (const [k, m] of [['mon', mats.mon], ['seam', mats.seam], ['seat', mats.leather], ['door', mats.door], ['gal', mats.gal], ['back', mats.back], ['steel', mats.steel], ['dark', mats.dark], ['metal', mats.metal], ['red', mats.red], ['oven', mats.oven], ['deck', mats.deck]])
+      if (kit[k]?.length) { const mesh = add(merge(kit[k]), m); if (k === 'mon' || k === 'gal' || k === 'door' || k === 'deck') blockers.push(mesh); }
     for (const [k, m] of [['vacant', mats.vacant], ['sign', mats.sign], ['light', mats.light], ['lit', mats.vacant]])
       if (kit[k]?.length) add(merge(kit[k]), m, {cast: false, receive: false});
     // ceiling exit signs over each door, and a hard floor where the crew work
@@ -1002,8 +1079,8 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
   const pick = e => {
     const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(panes, false)[0];
-    return hit ? {...hit.object.userData.info[hit.instanceId], mesh: hit.object} : null;
+    const hit = ray.intersectObjects(panes.concat(blockers), false)[0];
+    return hit && panes.includes(hit.object) ? {...hit.object.userData.info[hit.instanceId], mesh: hit.object} : null;
   };
   function floorStep(e){
     // Ray already goes through this pointer. Reject rays outside the current aisle.
