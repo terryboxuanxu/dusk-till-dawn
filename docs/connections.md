@@ -1,0 +1,19 @@
+# Comparing connections
+
+The public planner is static. No account, paid search service or secret is needed. [Try New York to Shanghai](https://terryboxuanxu.github.io/dusk-till-dawn/earth/index.html?flight=JFK-PVG&mode=find#results). Expand a connection to draw it on the globe, or choose Compare daylight to carry the route and transfer waits through the simulation.
+
+## Coverage on 15 December 2026
+
+- Search includes 4,061 airports. The [WhatFliesWhere route snapshot](https://whatflieswhere.com/data/routes) includes 51,200 directed links between 3,118 airports as of 14 December 2026. The graph enumerates all simple paths of at most three flights with no airport change. A path does not establish service on the chosen day, seat availability, transfer feasibility, baggage handling or through ticket protection. The list can include long detours. Airports outside this snapshot remain available for simulations.
+- Times use the project's route estimates, with a distance-based fallback. The first and second waits default to 90 and 120 minutes. They can be changed under Transfer times. Shared links preserve the waits, date, time and leg. The return search is separate. Opening Google Flights passes a text query. Recheck the search fields there.
+- The [US DOT](https://data.transportation.gov/d/tfrh-tu9e) sample has 2,080 airport-pair one-way average fares from Q1 2026. Past cost adds the market averages of all legs for one traveler when each leg has data. An average can itself include connecting flights. Comparisons are independent of date, cabin, baggage and fare rules. My quotes compares amounts entered in USD for the same party and trip, kept in this browser tab. Clear the field and save to remove a quote.
+- The [BTS historical flight sample](https://www.transtats.bts.gov/ONTIME/) covers 15–16 September 2026. For eligible US routes the planner looks for the shortest elapsed journey starting on the 15th using scheduled block times and the selected minimum waits. This is separate from the user's selected date. It does not verify joint tickets.
+- For attribution and the rebuild command see [Credits](../CREDITS.md). Run `python earth/Scripts/extra_airports.py routes.csv ourairports.csv airportsdata.csv` to supplement the base directory with the 179 other endpoints. Recheck the scoped time zone overrides before updating the snapshot.
+
+## Optional live prices
+
+`earth/offers.js` has an empty SERVICE address. `worker/fares.mjs` is an undeployed [Cloudflare Worker](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) adapter for [Duffel offer requests](https://duffel.com/docs/api/offer-requests) and [offer refresh](https://duffel.com/docs/api/offers). Unit tests use fixtures with no network or credentials. There is no order or payment endpoint.
+
+For an authorized test deployment, use the sample Wrangler configuration in a private deployment folder. Bind a Duffel test token as the Worker secret DUFFEL_ACCESS_TOKEN. Keep ALLOW_LIVE false. Set SERVICE to the deployed HTTPS URL ending in /fares in a test build and update its module cache key. The browser sends only the airports, travel dates, adult count and cabin when the visitor requests a search. Refresh sends the offer ID. Results show up to 30 offers with the provider's total currency and amount. Segments with technical stops, airport changes or inconsistent durations are omitted. Provider coverage and production behavior have not been verified.
+
+Before considering production, review [pricing](https://duffel.com/pricing), distribution rights, abuse controls and a hard spending limit. Origin checks are not authentication. The shared rate limiter applies per Cloudflare location and cannot enforce a global budget. The worker rejects a live token unless ALLOW_LIVE is explicitly set to true. Keep credentials out of Git, Pages and the browser.

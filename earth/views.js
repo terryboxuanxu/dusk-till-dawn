@@ -1,8 +1,8 @@
 import {I,scenes} from './art.js?v=2';
-import {airports} from './journey.js?v=2';
+import {airports} from './journey.js?v=3';
 import {AIRCRAFT,CABIN,windowLetters,seatsOf} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
-import {dateText,ticketURL,instantInfo} from './simulate.js?v=5';
+import {dateText,ticketURL,instantInfo} from './simulate.js?v=6';
 import {chooseSeat,evidence} from './guide.js?v=5';
 import {profileSVG} from './profile.js?v=8';
 export const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -18,20 +18,19 @@ function field(s,i,l,icon){
   ${k?`<button class="erase" data-a="clear" data-i="${i}" aria-label="Clear ${l}" title="Clear ${l}">×</button>`:''}</div>`;
 }
 export function search(s){
-  const {find,round,pax,cabin}=s;
+  const {round,pax,cabin}=s;
   return `<section class="glass form">
-  <h1>${find?'Find flights':'Explore a flight'}</h1>
-  <p class="sub">${find?'Check schedules and fares with a provider.':'Compare the light from takeoff to landing.'}</p>
+  <h1>Find flights</h1>
+  <p class="sub">Compare routes and see the light along the way.</p>
   <div class="box">${field(s,0,'From','take')}${field(s,s.codes.length-1,'To','land')}<button class="swap circle" aria-label="Swap airports" data-a="swap">${I('swap')}</button></div>
-  ${s.codes.length===3?'<button class="blue" data-a="direct">Via '+s.codes[1]+' · Remove stop</button>':''}
-  <div class="box" style="margin-bottom:2px"><button class="field" data-a="dates">${I('date')}<span><small>${round?'Travel dates':'Departure'}</small><b>${dateText(s.date)}${round?' – '+dateText(s.ret):''}</b></span><span class="space"></span>${I('down')}</button></div>
-  <div class="strip">${[round?'Round trip':'One way',pax+' traveler'+(pax>1?'s':''),CABIN[cabin]].map(x=>`<button data-a="dates">${x} ${I('down')}</button>`).join('')}</div>
-  ${find?`<p class="sub" style="margin:12px 0 18px">See recent airline and aircraft history. Check current prices and times on Google Flights.</p><button class="primary" data-a="results">Find flights ${I('arrow')}</button>`:
-    `<div class="between prefs"><b>What matters most?</b><button class="blue" data-a="weights" aria-label="Preferences">${I('sliders')}</button></div>
+  ${s.codes.length>2?'<button class="blue" data-a="direct">Via '+s.codes.slice(1,-1).join(' · ')+' × Remove stops</button>':''}
+  <div class="box trip-info"><button class="field" data-a="dates">${I('date')}<span><small>${round?'Round trip':'One way'} · ${pax} traveler${pax>1?'s':''} · ${CABIN[cabin]}</small><b>${dateText(s.date)}${round?' – '+dateText(s.ret):''}</b></span><span class="space"></span>${I('down')}</button></div>
+  <details class="preferences" ${s.more?'open':''}><summary>${I('sliders')} Window preference <span class="space"></span><b>${s.pref==='city'?'City view':cap(s.pref)}</b>${I('down')}</summary>
     <div class="pref">${['sunrise','city','sleep'].map((n,i)=>`<button class="chip ${n===s.pref?'on':''}" aria-pressed="${n===s.pref}" data-a="pref" data-v="${n}">${I(['sun','city','moon'][i],i?'':'sun')}${['Sunrise','City view','Sleep'][i]}${n===s.pref?I('check'):''}</button>`).join('')}</div>
-    <button class="primary" data-a="results">Compare departure times ${I('arrow')}</button>`}
-    ${s.warn?'<p class="warning" role="alert">'+esc(s.warn)+'</p>':''}
-    </section>`;
+</details>
+  <button class="primary" data-a="results">Search flights ${I('arrow')}</button>
+  ${s.warn?'<p class="warning" role="alert">'+esc(s.warn)+'</p>':''}
+  </section>`;
 }
 const times=x=>`<b class="times"><span>${x.start.time}<small> ${x.start.abbreviation}</small></span> ${I('arrow')} <span>${x.end.time}${x.day?'<sup>'+(x.day>0?'+':'')+x.day+'</sup>':''}<small> ${x.end.abbreviation}</small></span></b>`;
 function summary(x,s){
@@ -45,16 +44,17 @@ const official={AA:'aa.com',DL:'delta.com',UA:'united.com',BA:'britishairways.co
 function provider(k){return official[k]?`<a href="https://www.${official[k]}/" target="_blank" rel="noopener noreferrer" class="blue">${AIRLINES[k].name} ${I('ext')}</a>`:esc(AIRLINES[k].name)}
 export function results(s,items,options){
   const t=items[0], l=t.trip.legs[0],v=t.first;
-  const head=`<section class="list"><button class="back" data-a="home">${I('back')} Edit trip</button><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${CABIN[s.cabin]} · ${s.find?'Route history':fmtDur(t.trip.minutes)+' est. · Simulation'}${s.codes.length>2?' · 2 h stop in '+s.codes[1]:''}</p>`;
-  if(s.find)return head+`<article class="glass booking"><h2>Check prices and times</h2><p>Live schedules and fares are available from providers. Confirm ${s.pax} traveler${s.pax>1?'s':''}, ${CABIN[s.cabin]} and any stops after opening the search.</p>${ext(s,'Check Google Flights','primary')}</article>
-  <article class="glass booking"><h2>${l.origin} to ${l.destination}</h2>
+  const head=`<section class="list"><button class="back" data-a="${s.find?'home':'browse'}">${I('back')} ${s.find?'Edit trip':'Compare routes'}</button><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${CABIN[s.cabin]} · ${s.find?(s.round?'Outbound':'One way'):fmtDur(t.trip.minutes)+' est. · Simulation'}${!s.find&&s.codes.length>2?' · '+s.codes.slice(1,-1).map((k,i)=>k+' '+fmtDur(s.waits[i])).join(' · '):''}</p>`;
+  if(s.find)return head+`<button class="blue lightlink" data-a="daylight">${I('window')} Compare departure times ${I('arrow')}</button>
+  <div id="routes"><p role="status">Finding connections…</p></div>
+  <details class="directory"><summary>Airline history · ${l.origin} → ${l.destination} ${I('down')}</summary>
   ${options.carriers.length?options.carriers.map(k=>{
     const h=l.flights?.[k];
     return `<div class="provider"><b>${provider(k)}</b><small>${h?'BTS T-100 · '+h[0]+' – '+h[1]+' · '+h[2]+' departures':'Directory · Dec 2026'}</small>
       <p>${h?.[3].length?h[3].map(([m,n])=>AIRCRAFT[m].short+' · '+Math.round(n/h[2]*100)+'%').join(' / '):'No matching aircraft history'}</p></div>`;
   }).join(''):'<p>No supported carrier records for this route. Check providers for nonstop or connecting flights.</p>'}
-  <small>Historical service can change. Confirm your specific date and aircraft.</small></article>
-  </section><aside class="glass floater"><div class="row blue">${I('window')}Window guide</div><h2>Already have a time?</h2><p>Enter the local departure time to estimate sunlight and compare seats.</p><button data-a="custom">Explore a flight ${I('arrow')}</button></aside>`;
+  <small>Historical service can change. Confirm your specific date and aircraft.</small></details>
+  </section><aside class="glass floater"><div class="row blue">${I('window')}Window guide</div><h2>Already have a time?</h2><p>Enter your departure time to estimate the light and compare window seats.</p><button data-a="custom">Explore a flight ${I('arrow')}</button></aside>`;
   return head+`<div class="row filters">${['best','earliest','sleep'].map((key,i)=>`<button class="chip ${s.sort===key?'on':''}" data-a="sort" data-v="${key}" aria-pressed="${s.sort===key}">${['Best','Earliest','Sleep'][i]}</button>`).join('')}<div class="space"></div><button class="fine" data-a="weights" aria-label="Ranking settings">${I('sliders')} <span>How it works</span></button></div>
   ${items.map((x,j)=>{
     const [icon,note]=summary(x,s),hour=+x.start.time.slice(0,2),img=hour<5||hour>=18?2:hour<11?0:1;
@@ -86,7 +86,7 @@ export function detail(s,x,o,v,stat){
   const moments=[...info.events.map(e=>[e.mid,e.kind==='sunrise'?'sun':'set',cap(e.kind)+' · '+e.direction+(e.visible?'':' · limited view')]),...info.cities.map(c=>[c.time,'city',city(c.code)+' · '+c.side+' at '+c.kind])].sort((a,b)=>a[0]-b[0]);
   return `<button class="back" data-a="results">${I('back')} Departure times</button>
     <div class="between routehead"><div><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${s.codes.join(' → ')} · Simulation</p></div><div class="right">${times(x)}<p class="fine">${fmtDur(x.trip.minutes)} est. · ${Math.round(x.trip.km).toLocaleString('en-US')} km</p></div></div>
-    ${s.codes.length===3?x.trip.legs.map((leg,i)=>`<button class="chip ${i===s.leg?'on':''}" data-a="leg" data-i="${i}">${leg.origin} → ${leg.destination}</button>`).join(''):''}
+    ${s.codes.length>2?x.trip.legs.map((leg,i)=>`<button class="chip ${i===s.leg?'on':''}" data-a="leg" data-i="${i}">${leg.origin} → ${leg.destination}</button>`).join(''):''}
     <button class="plane" data-a="nose" aria-label="Enlarge cockpit windows">${profileSVG(o.model,o.k,AIRLINES[o.k]?.name||'')}</button>
     <div class="row planeinfo"><button data-a="model"><b>${o.t.name}</b> · ${o.k?esc(AIRLINES[o.k].name):'Sample aircraft'} ${I('down')}</button><button class="blue" data-a="nose" aria-label="Inspect cockpit">${I('search')}</button></div>
     <div class="split"><article class="glass"><div class="between"><h2>Light along the route</h2><button class="blue" aria-label="How we estimate the view" data-a="source">${I('info')}</button></div>${chart(x,s.leg)}

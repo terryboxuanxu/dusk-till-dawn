@@ -1,4 +1,4 @@
-import {airports,makeTrip,sunSamples,windowSeat} from './journey.js?v=2';
+import {airports,makeTrip,sunSamples,windowSeat} from './journey.js?v=3';
 import {dateKey,zonedTime,clockParts} from './solar.js';
 import {cityViews, AIRCRAFT} from './layout.js?v=2';
 import {airlinesFor, fleetOptions, punctual, chooseSeat} from './guide.js?v=5';
@@ -13,11 +13,11 @@ export function departure(s,time){
   return dateKey(d,zone)===s.date&&clockParts(d,zone).time===time?+d:null;
 }
 export function ticketURL(s){
-  const query=(s.round?'round trip':'one way')+' flights from '+s.codes[0]+' to '+s.codes.at(-1)+(s.round?' departing ':' on ')+dateText(s.date,true)+(s.round?' returning '+dateText(s.ret,true):'');
+  const query=(s.round?'round trip':'one way')+' flights from '+s.codes[0]+' to '+s.codes.at(-1)+(s.round?' departing ':' on ')+dateText(s.date,true)+(s.round?' returning '+dateText(s.ret,true):'')+' for '+s.pax+' adults in '+(s.cabin==='J'?'business':'economy')+(s.codes.length>2?' via '+s.codes.slice(1,-1).join(' and '):'');
   return 'https://www.google.com/travel/flights?hl=en&q='+encodeURIComponent(query);
 }
 export function simulate(s,time,history=[]){
-  const trip=makeTrip(s.codes,departure(s,time));
+  const trip=makeTrip(s.codes,departure(s,time),s.waits);
   const sun=sunSamples(trip), seat=windowSeat(trip,sun), cities=cityViews(trip);
   const air=sun.filter(x=>x.air), night=air.filter(x=>x.alt<-6).length/air.length;
   trip.legs.forEach((l,i)=>{

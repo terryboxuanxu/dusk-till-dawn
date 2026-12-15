@@ -24,7 +24,7 @@ let server=http.createServer((req,res)=>{
     assert.equal(posters[0][0],f)
     if(width<400)assert.ok(posters[0][1]<170000)
     await p.screenshot({path:path.join(out,'optimized'+width+'.jpg'),quality:93})
-    await p.locator('[data-a=results]').click();await p.locator('[data-a=choose]').first().click()
+    await p.locator('[data-a=results]').click();await p.locator('[data-a=daylight]').click();await p.locator('[data-a=choose]').first().click()
     await p.locator('.plane').click();await p.locator('.zoom svg').waitFor()
     assert.deepEqual(errors,[])
     await p.close()
