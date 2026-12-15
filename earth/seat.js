@@ -1,18 +1,18 @@
 // Day 05 · Senses: Sight — choose a seat, then look out of its window.
 // Aircraft and cabin layouts are generic, typical configurations: no free source says
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
-import {sectionPlan} from './window-plan.js?v=1';
+import {sectionPlan} from './window-plan.js?v=2';
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=1';
 import {AIRLINES, CITY} from './airlines.js?v=5';
-import {profileSVG, pitchFor, windowStations} from './profile.js?v=5';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=10';
+import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=6';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=11';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
 import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=1';
-import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=2';
+import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=3';
 export {AIRCRAFT, suggestType, cityViews};
 // ---------- sun & moon in the aircraft's frame ----------
 function frame(lon, lat) {
@@ -500,7 +500,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       const pos=cab3d.walk(step);
       if(!pos)return;
       offerCross(pos.cross&&pos.side);
-      const label=pos.row?CABIN[pos.cabin]+' · Row '+pos.row:pos.from===pos.to?CABIN[pos.from]+' · Aisle':'Passage to '+CABIN[step<0?pos.from:pos.to];
+      const label=pos.label&&!pos.row?pos.label:pos.row?CABIN[pos.cabin]+' · Row '+pos.row:pos.from===pos.to?CABIN[pos.from]+' · Aisle':'Passage to '+CABIN[step<0?pos.from:pos.to];
       hint.textContent=label+(pos.atFront?' · Front of deck':pos.atBack?' · Back of deck':' · Tap the aisle to walk');
     }
   }
@@ -595,7 +595,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     if(key===built)return;
     const sections=Object.entries(t.cabins).filter(([id])=>upper(id)===visitingUpper)
       .map(([id,c])=>({body:t.body,cabin:id,rows:c.rows,letters:seatsOf(c.layout),stations:placement(type,id)}));
-    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),sections,body:t.body,cabin:code,
+    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),doors:doorStations(type,visitingUpper),upper:visitingUpper,sections,body:t.body,cabin:code,
       seat:airline?AIRLINES[airline].seat:'#2e3a52',side});
     built=key;
     cab3d.focus(code===cabin?chosen.row:t.cabins[code].rows[0],side,false);

@@ -1,6 +1,6 @@
 import {AIRCRAFT,seatsOf,sideOf} from './layout.js?v=1';
-import {placement} from './guide.js?v=2';
-import {windowStations} from './profile.js?v=5';
+import {placement} from './guide.js?v=3';
+import {windowStations} from './profile.js?v=6';
 
 // Orthographic section. Rows and window centres share the same longitudinal axis.
 // Cross-sections use a typical cabin width, with no airline-specific monuments.

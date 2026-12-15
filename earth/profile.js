@@ -170,6 +170,8 @@ function emblem(name, c, x, y, s, c2) {
 
 let serial=0;
 export function pitchFor(k){return TYPES[k].win.p}
+// Passenger door stations (m from the nose) on the main deck, or the upper deck of the A380, and the door width.
+export function doorStations(k,upper=false){const t=TYPES[k];return {list:[...((upper&&t.upper)||t.doors)],width:t.D<5?.86:1.07}}
 export function windowStations(k,cabin='Y') {
   const t=TYPES[k], a=[], upper=cabin==='J'&&t.upper;
   const doors=upper||t.doors;

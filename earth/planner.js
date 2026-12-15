@@ -4,11 +4,11 @@ import {airports,makeTrip} from './journey.js?v=1';
 import {addDays} from './solar.js';
 import {AIRCRAFT,CABIN} from './layout.js?v=1';
 import {AIRLINES} from './airlines.js?v=5';
-import {profileSVG} from './profile.js?v=5';
+import {profileSVG} from './profile.js?v=6';
 import {sheets} from './sources.js?v=1';
-import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=2';
-import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=2';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=3';
+import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=3';
+import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=3';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=4';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
 root.innerHTML='<link rel="stylesheet" href="./planner.css?v=4"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
@@ -115,7 +115,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=34');
+      const {seatPage:factory}=await import('./seat.js?v=35');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}

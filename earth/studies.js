@@ -1,4 +1,4 @@
-import {profileSVG,measures} from './profile.js?v=5';
+import {profileSVG,measures} from './profile.js?v=6';
 import {sheets} from './sources.js?v=1';
 import {AIRCRAFT} from './layout.js?v=1';
 

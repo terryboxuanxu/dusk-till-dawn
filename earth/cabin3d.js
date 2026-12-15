@@ -156,14 +156,40 @@ function section(S) {
 }
 const wallAO = y => .76 + .24 * smooth(0, .5, y);
 // a plain strip of sidewall between arc lengths s0 and s1
-function band(sec, binLo, σ, x0, x1, s0, s1) {
+function band(sec, binLo, σ, x0, x1, s0, s1, off = 0) {
   const nv = Math.max(1, Math.ceil((s1 - s0) / .05)), pos = [], nor = [], uv = [], col = [], idx = [];
   for (let j = 0; j <= nv; j++) {
     const [z, y, nz, ny] = sec.at(s0 + (s1 - s0) * j / nv);
-    for (const x of [x0, x1]) { pos.push(x, y, σ * z); nor.push(0, ny, σ * nz); uv.push(x, y / binLo); const k = wallAO(y); col.push(k, k, k); }
+    for (const x of [x0, x1]) { pos.push(x, y + ny * off, σ * (z + nz * off)); nor.push(0, ny, σ * nz); uv.push(x, y / binLo); const k = wallAO(y); col.push(k, k, k); }
   }
   for (let j = 0; j < nv; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   return orient(raw(pos, idx, {nor, uv, col}));
+}
+// the side of a door opening: from the lining back to the door, which sits rd deeper in the hull
+function jamb(sec, binLo, σ, edge, rd, toward) {
+  const pos = [], uv = [], col = [], idx = [];
+  for (const [x, s] of edge) {
+    const [z, y, nz, ny] = sec.at(s), k = wallAO(y) * .9;
+    pos.push(x, y, σ * z, x, y - ny * rd, σ * (z - nz * rd)); uv.push(x, y / binLo, x, y / binLo); col.push(k, k, k, k * .86, k * .86, k * .86);
+  }
+  for (let i = 0; i < edge.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = orient(raw(pos, idx, {uv, col}), toward); g.computeVertexNormals(); return g;
+}
+// where there are no bins (doors, galleys, lavatories) the lining curves from the top of the wall up into the ceiling
+function header(x0, x1, zA, yA, zB, yB, σ, binLo, ref) {
+  const n = 8, pos = [], uv = [], col = [], idx = [];
+  for (let j = 0; j <= n; j++) {
+    const t = j / n, z = zA + (zB - zA) * t, y = yA + (yB - yA) * Math.sin(t * Math.PI / 2);
+    for (const x of [x0, x1]) { pos.push(x, y, σ * z); uv.push(x, y / binLo); col.push(1, 1, 1); }
+  }
+  for (let j = 0; j < n; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = orient(raw(pos, idx, {uv, col}), ref); g.computeVertexNormals(); return g;
+}
+// intervals [a, b] with the cuts taken out
+function minus(spans, cuts) {
+  let out = spans.map(s => [...s]);
+  for (const [a, b] of cuts) out = out.flatMap(([u, v]) => b <= u || a >= v ? [[u, v]] : [...(a > u ? [[u, a]] : []), ...(b < v ? [[b, v]] : [])]);
+  return out.filter(([u, v]) => v - u > .002);
 }
 // one window bay of sidewall: a panel with the window opening cut out of it
 function windowBay(sec, binLo, σ, F, p, sw, Hh, th, K) {
@@ -261,6 +287,16 @@ function textures() {
       x.fillStyle = '#ffffff'; x.beginPath(); x.arc(132, 52, 4, 0, 7); x.fill();
       x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(0, h - 22, w, 22); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(12, h - 13, 70, 4); x.fillRect(w - 60, h - 13, 48, 4);
     }),
+    // lavatory sign: a man and a woman, white on dark glass
+    lav: canvasTex(128, 64, (x, w, h) => {
+      x.fillStyle = '#17191c'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f4f2';
+      for (const [cx, skirt] of [[44, false], [84, true]]) {
+        x.beginPath(); x.arc(cx, 15, 6, 0, 7); x.fill();
+        if (skirt) { x.beginPath(); x.moveTo(cx - 4, 23); x.lineTo(cx + 4, 23); x.lineTo(cx + 11, 44); x.lineTo(cx - 11, 44); x.fill(); x.fillRect(cx - 6, 44, 4, 12); x.fillRect(cx + 2, 44, 4, 12); }
+        else { x.fillRect(cx - 8, 23, 16, 20); x.fillRect(cx - 8, 42, 6, 15); x.fillRect(cx + 2, 42, 6, 15); }
+      }
+      x.fillStyle = '#7b8088'; x.fillRect(63, 10, 2, 46);
+    }),
     exit: canvasTex(128, 48, (x, w, h) => { x.fillStyle = '#16181b'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff3b30'; x.font = 'bold 30px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', w / 2, h / 2 + 1); }),
     // light washing up the sidewall from the strip under the bins, and across the ceiling from the coves
     wash: canvasTex(4, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(.18, '#9a9a9a'); g.addColorStop(.5, '#1a1a1a'); g.addColorStop(1, '#000000'); x.fillStyle = g; x.fillRect(0, 0, w, h); }),
@@ -351,6 +387,99 @@ function pod(W, P, aisle, Q, first) {
   return out;
 }
 
+// ---------- galleys, lavatories and the flight deck door ----------
+// Origin on the floor at the middle of the front face, facing +x, width along z, depth d behind the face.
+function lavatory(w, d, h) {
+  const out = {mon: [], door: [], dark: [], metal: [], vacant: [], sign: []};
+  out.mon.push(part(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
+  const dw = Math.min(.62, w - .14), dh = 1.86;
+  out.dark.push(part(new THREE.BoxGeometry(.006, dh + .04, dw + .04).translate(.002, (dh + .04) / 2 + .01, 0), {ao: false, k: .7}));
+  for (const s of [-1, 1]) out.door.push(part(rbox(.024, dh, dw / 2 - .005, .008, QS).translate(.012, dh / 2 + .03, s * dw / 4)));
+  out.dark.push(part(rbox(.012, .07, dw * .5, .004, QS).translate(.026, .17, 0)));
+  out.metal.push(part(rbox(.03, .026, .13, .008, QS).translate(.034, 1.04, -dw * .3)));
+  out.metal.push(part(rbox(.012, .1, .05, .004, QS).translate(.026, .72, dw * .32)));
+  out.vacant.push(part(new THREE.BoxGeometry(.008, .026, .072).translate(.026, 1.27, -dw * .3), {ao: false}));
+  out.sign.push(part(new THREE.PlaneGeometry(.22, .11).rotateY(Math.PI / 2).translate(.003, dh + .15, 0), {ao: false}));
+  return out;
+}
+function closet(w, d, h, jump) {
+  const out = {mon: [], dark: [], metal: [], seat: []};
+  out.mon.push(part(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
+  const dw = Math.min(.55, w - .1);
+  if (jump && w > .52) {
+    // a cabin crew jumpseat, folded up against the monument, with its harness
+    out.dark.push(part(rbox(.03, 1.0, .5, .01, QS).translate(.015, .98, 0)));
+    out.seat.push(part(rbox(.07, .44, .44, .025, QS).translate(.06, .78, 0)), part(rbox(.05, .5, .44, .02, QS).translate(.055, 1.25, 0)));
+    for (const sd of [-1, 1]) out.dark.push(part(new THREE.BoxGeometry(.01, .62, .04).translate(.083, 1.18, sd * .11)));
+    out.metal.push(part(rbox(.02, .05, .08, .008, QS).translate(.09, .94, 0)));
+  } else if (dw > .2) {
+    out.dark.push(part(new THREE.BoxGeometry(.006, 1.84, dw).translate(.002, .95, 0), {ao: false, k: .7}));
+    out.mon.push(part(rbox(.02, 1.8, dw - .016, .008, QS).translate(.01, .95, 0)));
+    out.metal.push(part(rbox(.026, .12, .022, .008, QS).translate(.03, 1.05, dw / 2 - .07)));
+  }
+  return out;
+}
+// Carts below the work deck, a recessed work area with a beverage maker, ovens and stowage units above.
+function galley(w, d, h) {
+  const out = {gal: [], steel: [], dark: [], red: [], oven: [], back: [], light: [], lit: []};
+  const yC = .97, yU = 1.35, rec = .32;
+  out.gal.push(part(rbox(d, yC, w, .02, QS).translate(-d / 2, yC / 2, 0)));
+  out.back.push(part(rbox(d - rec, yU - yC + .04, w - .04, .01, QS).translate(-rec - (d - rec) / 2, (yC + yU) / 2, 0)));
+  out.gal.push(part(rbox(d, h - yU, w, .02, QS).translate(-d / 2, (yU + h) / 2, 0)));
+  for (const s of [-1, 1]) out.gal.push(part(rbox(rec, yU - yC, .03, .008, QS).translate(-rec / 2, (yC + yU) / 2, s * (w / 2 - .015))));
+  out.steel.push(part(rbox(rec + .06, .03, w - .03, .008, QS).translate(-rec / 2 + .03, yC + .015, 0)));
+  // full-size carts, each with a push bar, a red latch and a card holder
+  const n = Math.max(1, Math.floor((w - .08) / .31));
+  for (let i = 0; i < n; i++) {
+    const z = (i - (n - 1) / 2) * .31;
+    out.dark.push(part(new THREE.BoxGeometry(.004, .9, .306).translate(.001, .47, z), {ao: false, k: .6}));
+    out.steel.push(part(rbox(.03, .87, .29, .012, QS).translate(.017, .46, z)));
+    out.steel.push(part(tube(V(.05, .84, z - .11), V(.05, .84, z + .11), .009, 6)), part(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z - .11)), part(new THREE.BoxGeometry(.03, .016, .016).translate(.035, .84, z + .11)));
+    out.red.push(part(rbox(.014, .04, .04, .007, QS).translate(.037, .64, z)));
+    out.dark.push(part(rbox(.008, .07, .15, .004, QS).translate(.034, .3, z)));
+  }
+  // the work area: a beverage maker and a coffee pot on the deck, a strip light under the ovens
+  for (const zz of n > 3 ? [-w * .28, w * .18] : [-w * .2]) {
+    out.steel.push(part(rbox(.22, .27, .24, .02, QS).translate(-rec + .13, yC + .03 + .135, zz)));
+    out.dark.push(part(rbox(.01, .11, .14, .004, QS).translate(-rec + .245, yC + .2, zz)));
+    out.lit.push(part(new THREE.BoxGeometry(.006, .012, .012).translate(-rec + .252, yC + .12, zz + .05), {ao: false}));
+    out.dark.push(part(new THREE.CylinderGeometry(.055, .05, .14, 12).translate(-rec + .14, yC + .1, zz + .2)));
+  }
+  out.light.push(part(new THREE.BoxGeometry(.03, .008, w - .1).translate(-.04, yU - .008, 0), {ao: false}));
+  // ovens and beverage makers along the upper face
+  const no = Math.max(1, Math.round(w / .5)), ow = w / no;
+  for (let i = 0; i < no; i++) {
+    const z = (i - (no - 1) / 2) * ow;
+    out.steel.push(part(rbox(.024, .36, ow - .05, .012, QS).translate(.012, yU + .21, z)));
+    if (i % 2 === 0 || no === 1) {
+      out.oven.push(part(rbox(.012, .24, ow - .17, .01, QS).translate(.028, yU + .2, z)));
+      out.steel.push(part(tube(V(.05, yU + .36, z - (ow - .22) / 2), V(.05, yU + .36, z + (ow - .22) / 2), .008, 6)));
+    } else {
+      out.dark.push(part(rbox(.012, .13, ow * .5, .006, QS).translate(.028, yU + .25, z)));
+      for (const k of [-1, 0, 1]) out.lit.push(part(new THREE.BoxGeometry(.006, .012, .012).translate(.036, yU + .13, z + k * .04), {ao: false}));
+    }
+  }
+  // standard stowage units up to the ceiling, each with a red turn latch
+  const y0 = yU + .42, nu = Math.max(1, Math.floor(w / .3)), uw = w / nu;
+  for (let y = y0; y + .2 < h - .02; y += .22) for (let i = 0; i < nu; i++) {
+    const z = (i - (nu - 1) / 2) * uw;
+    out.gal.push(part(rbox(.018, .2, uw - .03, .006, QS).translate(.009, y + .1, z)));
+    out.red.push(part(rbox(.012, .03, .03, .006, QS).translate(.022, y + .1, z + uw * .32)));
+  }
+  return out;
+}
+// the reinforced flight deck door in the forward bulkhead, with its viewer and lever
+function deckDoor(dw) {
+  const out = {dark: [], deck: [], metal: []};
+  out.dark.push(part(rbox(.04, 2.06, dw + .1, .012, QS).translate(.02, 1.03, 0), {ao: false, k: .8}));
+  out.deck.push(part(rbox(.06, 1.98, dw, .014, QS).translate(.05, 1.0, 0)));
+  out.dark.push(part(rbox(.012, .13, dw - .3, .004, QS).translate(.081, .24, 0)));
+  out.dark.push(part(new THREE.CylinderGeometry(.014, .014, .012, 14).rotateZ(Math.PI / 2).translate(.083, 1.58, 0)));
+  out.metal.push(part(rbox(.034, .032, .17, .01, QS).translate(.097, 1.04, -dw / 2 + .13)), part(rbox(.012, .12, .06, .006, QS).translate(.083, 1.04, -dw / 2 + .07)));
+  out.metal.push(part(rbox(.012, .05, .2, .006, QS).translate(.082, 1.86, 0)));
+  return out;
+}
+
 export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
   const low = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600 || devicePixelRatio > 2.5, Q = low ? LO : HI;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
@@ -407,6 +536,19 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       lit: basic({color: '#fff1c9', transparent: true, opacity: 0, toneMapped: false}),
       glow: basic({map: TX.glow, color: '#ffd9a0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}),
       bulk: std({color: '#e4e0d8', roughness: .6}),
+      mon: std({color: '#ebe8e2', roughness: .5, vertexColors: true}),
+      door: std({color: '#ecebe7', roughness: .46, vertexColors: true}),
+      deck: std({color: '#d3d0ca', roughness: .4, vertexColors: true}),
+      gal: std({color: '#d8dadd', roughness: .36, metalness: .3, vertexColors: true}),
+      back: std({color: '#9a9ea4', roughness: .5, metalness: .2, vertexColors: true}),
+      steel: std({color: '#c4c9ce', roughness: .26, metalness: .85, vertexColors: true}),
+      red: std({color: '#c3342b', roughness: .45, vertexColors: true}),
+      oven: std({color: '#10151b', roughness: .1, metalness: .5, envMapIntensity: 1.6, vertexColors: true}),
+      doorGlass: std({color: '#3c4b5e', roughness: .05, metalness: .3, envMapIntensity: 2, vertexColors: true}),
+      vinyl: std({color: '#5a5e65', roughness: .6, bumpMap: TX.grain, bumpScale: .12}),
+      vacant: basic({color: '#3fe08a', toneMapped: false}),
+      sign: basic({map: TX.lav, toneMapped: false}),
+      light: basic({color: '#fff0d6', toneMapped: false}),
       exit: basic({map: TX.exit, toneMapped: false}),
     };
   }
@@ -462,29 +604,64 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       stops.push(next);
     }
     const closest=x=>seats.reduce((a,b)=>Math.abs(x-a.x)<=Math.abs(x-b.x)?a:b);
-    const x0=seats[0].x-seats[0].P*.55-1, x1=seats.at(-1).x+seats.at(-1).P*.5+1;
+    // Each deck ends at a door with its galley and lavatories; the main deck starts at the flight deck door.
+    const p = o.pitchW || S.pitchW, narrow = o.body === 'narrow';
+    const DOOR = o.doors || {list: [], width: narrow ? .86 : 1.07}, MD = narrow ? 1 : 1.12, DH = narrow ? 1.84 : 1.93;
+    const first = seats[0], last = seats.at(-1), seatFront = first.x - first.P * .55, seatBack = last.x + last.P * .5;
+    const bayOf = d => {
+      const nw = Math.min(9, ...o.windows.map(w => Math.abs(w - d))), bh = Math.min(DOOR.width / 2 + .16, nw - p / 2 - .004);
+      return {d, a: d - bh, b: d + bh, dh: Math.max(.3, Math.min(DOOR.width / 2, bh - .07))};
+    };
+    const fi = DOOR.list.findLastIndex(d => d < first.x - .2), ri = DOOR.list.findIndex(d => d > last.x + .2);
+    const x0 = fi >= 0 ? bayOf(DOOR.list[fi]).a - MD - .02 : seatFront - 1.4 - MD;
+    const x1 = ri >= 0 ? bayOf(DOOR.list[ri]).b + .02 + MD : seatBack + .85 + MD;
+    const bays = DOOR.list.map((d, i) => ({...bayOf(d), i})).filter(b => b.a > x0 + MD - .05 && b.b < x1 - MD + .05);
     const L=x1-x0,xm=(x0+x1)/2,zW=sec.wz(S.binLo),zi=zW-S.binD;
-    if(ng===3){
-      const first=seats[0],last=seats.at(-1);
-      stops.unshift({x:x0+.34,aisleZ:first.aisleZ,cross:true,from:first.cabin,to:first.cabin});
-      stops.push({x:x1-.39,aisleZ:last.aisleZ,cross:true,from:last.cabin,to:last.cabin});
-    }
+    const doorName = i => (o.upper ? 'Upper deck door ' : 'Door ') + (i + 1);
+    const end = (s, x, label) => ({x, aisleZ: s.aisleZ, cross: s.aisleZ.length === 2, from: s.cabin, to: s.cabin, label});
+    stops.unshift(end(first, fi >= 0 ? DOOR.list[fi] : x0 + MD + 1.0, (fi >= 0 ? doorName(fi) + ' · ' : '') + 'Galley and lavatory'));
+    if (fi >= 0 && !o.upper) stops.unshift({x: x0 + MD - .12, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Flight deck door'});
+    stops.push(end(last, ri >= 0 ? Math.max(seatBack + .3, Math.min(DOOR.list[ri], bayOf(DOOR.list[ri]).b + .02 - .95)) : x1 - MD - .45, (ri >= 0 ? doorName(ri) + ' · ' : '') + 'Aft galley'));
+    for (const st of stops) if (!st.label && st.row === undefined) { const b = bays.find(b => st.x > b.a - .3 && st.x < b.b + .3); if (b) st.label = doorName(b.i); }
     cfg={...o,x0,x1,stops};
 
     // ----- sidewalls with real window openings and moulded reveals -----
-    const p = o.pitchW || S.pitchW, sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
+    const sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
     const xs=o.windows.filter(x=>x-p/2>x0+.05&&x+p/2<x1-.05);
     if(!xs.length)for (let x = x0 + .75 + p / 2; x + p / 2 < x1 - .35; x += p) xs.push(x);
-    const xa = xs[0] - p / 2, xb = xs[xs.length - 1] + p / 2, wallParts = [], ec = !!F.ec;
+    const wallParts = [], ec = !!F.ec, doorKit = {door: [], reveal: [], trim: [], doorGlass: [], dark: [], metal: [], red: [], exit: []};
+    const plain = minus([[x0, x1]], bays.map(b => [b.a, b.b])), rowGaps = minus(plain, xs.map(x => [x - p / 2, x + p / 2]));
+    const secD = section({...S, binLo: DH + .22}), sDoor = secD.sOf(DH), sSill = secD.sOf(.015), RD = .05;
+    // a frame on the lining at (x, y): x along the wall, y up it, z into the cabin
+    const frameAt = (sc, σ, x, y, off) => {
+      const s = sc.sOf(y), [z, yy, nz, ny] = sc.at(s), [za, ya] = sc.at(s + .01), [zb, yb] = sc.at(s - .01);
+      const n = V(0, ny, σ * nz), up = V(0, ya - yb, σ * (za - zb)).normalize();
+      return new THREE.Matrix4().makeBasis(V().crossVectors(up, n), up, n).setPosition(V(x, yy, σ * z).addScaledVector(n, off));
+    };
     const D = S.depth, Wsh = 2 * (F.a + .06), Hsh = 2 * (F.b + .035) + .02;
     const shadeG = new THREE.PlaneGeometry(1, 1); shadeG.translate(0, -.5, 0); shadeG.scale(Wsh, Hsh, 1);
     const barG = merge([part(rbox(Wsh, .016, .012, .005, QS), {ao: false}), part(rbox(.05, .014, .02, .006, QS).translate(0, -.004, .008), {ao: false, k: .8})]);
     for (const σ of [1, -1]) {
-      wallParts.push(band(sec, S.binLo, σ, x0, x1, 0, sw - Hh + .0015), band(sec, S.binLo, σ, x0, x1, sw + Hh - .0015, sec.len));
-      if (xa > x0) wallParts.push(band(sec, S.binLo, σ, x0, xa + .0015, sw - Hh, sw + Hh));
-      if (xb < x1) wallParts.push(band(sec, S.binLo, σ, xb - .0015, x1, sw - Hh, sw + Hh));
-      for(let i=1;i<xs.length;i++)if(xs[i]-xs[i-1]>p+.05)
-        wallParts.push(band(sec,S.binLo,σ,xs[i-1]+p/2-.0015,xs[i]-p/2+.0015,sw-Hh,sw+Hh));
+      for (const [a, b] of plain) wallParts.push(band(sec, S.binLo, σ, a, b, 0, sw - Hh + .0015), band(sec, S.binLo, σ, a, b, sw + Hh - .0015, sec.len));
+      for (const [a, b] of rowGaps) wallParts.push(band(sec, S.binLo, σ, a - .0015, b + .0015, sw - Hh, sw + Hh));
+      // passenger doors: a plug door set into the lining, with its viewport, lever, arming flag, assist handle and exit sign
+      for (const {d, a, b, dh} of bays) {
+        wallParts.push(band(secD, S.binLo, σ, a, d - dh, 0, secD.len), band(secD, S.binLo, σ, d + dh, b, 0, secD.len), band(secD, S.binLo, σ, d - dh, d + dh, sDoor, secD.len));
+        doorKit.door.push(band(secD, S.binLo, σ, d - dh + .006, d + dh - .006, sSill, sDoor - .006, -RD));
+        const up = [...Array(25)].map((_, i) => sSill + (sDoor - sSill) * i / 24);
+        doorKit.reveal.push(jamb(secD, S.binLo, σ, up.map(s => [d - dh, s]), RD, c => V(d - c.x, 0, 0)), jamb(secD, S.binLo, σ, up.map(s => [d + dh, s]), RD, c => V(d - c.x, 0, 0)),
+          jamb(secD, S.binLo, σ, [[d - dh, sDoor], [d + dh, sDoor]], RD, () => V(0, -1, 0)));
+        const at = (y, off) => frameAt(secD, σ, d, y, off);
+        doorKit.trim.push(part(rbox(.25, .35, .02, .07, QS).translate(0, 0, .008), {m: at(DH - .52, -RD), ao: false}));
+        doorKit.doorGlass.push(part(rbox(.17, .27, .008, .05, QS).translate(0, 0, .019), {m: at(DH - .52, -RD), ao: false}));
+        doorKit.dark.push(part(rbox(.48, .15, .02, .03, QS).translate(0, 0, .008), {m: at(1.03, -RD), ao: false}));
+        doorKit.metal.push(part(rbox(.38, .05, .045, .018, QS).rotateZ(-.08).translate(.03, 0, .034), {m: at(1.03, -RD), ao: false}));
+        doorKit.red.push(part(rbox(.2, .075, .014, .01, QS).translate(-.05, 0, .008), {m: at(1.3, -RD), ao: false}));
+        const hm = frameAt(secD, σ, d - dh - .09, 1.2, 0);
+        doorKit.metal.push(part(tube(V(0, -.27, .05), V(0, .27, .05), .013, 8), {m: hm, ao: false}), part(new THREE.BoxGeometry(.03, .03, .05).translate(0, -.24, .025), {m: hm, ao: false}), part(new THREE.BoxGeometry(.03, .03, .05).translate(0, .24, .025), {m: hm, ao: false}));
+        doorKit.exit.push(part(new THREE.PlaneGeometry(.26, .095).translate(0, 0, .006), {m: at(DH + .11, 0), ao: false}));
+        doorKit.metal.push(part(new THREE.BoxGeometry(2 * dh, .012, .16).translate(d, .006, σ * (sec.wz(0) - .1)), {ao: false, k: .8}));
+      }
       const bay = windowBay(sec, S.binLo, σ, F, p, sw, Hh, th, Q.rings), rv = reveal(sec, σ, F, sw, D, bay.hole, th, Q.ring);
       const at = xs.map(x => T(x, 0, 0));
       inst(bay.geo, mats.wall, at); inst(rv.geo, mats.reveal, at);
@@ -504,11 +681,15 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       }
     }
     applyShades();
-    add(merge(wallParts), mats.wall);
 
     // ----- overhead bins in 1.06 m segments, with door seams and latches -----
-    const segL = 1.06, bx = []; for (let x = x0 + segL / 2; x < x1 + segL / 2; x += segL) bx.push(x);
-    const handle = [];
+    const segL = 1.06, binSpans = [];
+    for (const [a, b] of minus([[Math.max(x0 + MD, seatFront - .3), Math.min(x1 - MD, seatBack + .3)]], bays.map(B => [B.a - .02, B.b + .02]))) {
+      const n = Math.floor((b - a) / segL + .02); if (n < 1) continue;
+      const c = (a + b) / 2; binSpans.push([c - n * segL / 2, c + n * segL / 2, n]);
+    }
+    const bx = binSpans.flatMap(([a, , n]) => [...Array(n)].map((_, i) => a + segL * (i + .5)));
+    const handle = [], panelG = [], coveG = [], washG = [];
     for (const σ of [1, -1]) {
       const zTop = sec.wz(S.binHi + .05), u = v => σ * v, sh = new THREE.Shape();
       sh.moveTo(u(zW + .01), S.binLo - .004); sh.lineTo(u(zi + .05), S.binLo - .004); sh.quadraticCurveTo(u(zi), S.binLo - .004, u(zi - .005), S.binLo + .05);
@@ -517,7 +698,15 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       g.rotateY(-Math.PI / 2); g.computeBoundingBox(); const bb = g.boundingBox; g.translate(-(bb.min.x + bb.max.x) / 2, 0, 0);
       inst(g, mats.bin, bx.map(x => T(x, 0, 0)));
       for (const x of bx) handle.push(T(x, S.binLo + .046, σ * (zi - .016)));
-      add(rbox(L, .012, S.binD - .14, .004, Q).translate(xm, S.binLo - .012, σ * (zi + zW) / 2 + σ * .01), mats.panel);
+      for (const [a, b] of binSpans) panelG.push(rbox(b - a, .012, S.binD - .14, .004, Q).translate((a + b) / 2, S.binLo - .012, σ * (zi + zW) / 2 + σ * .01));
+      // no bins: the lining runs up into the ceiling, higher over the doors
+      for (const [a, b] of minus([[x0, x1]], binSpans)) {
+        for (const [u, v] of minus([[a, b]], bays.map(B => [B.a, B.b]))) { const [zA, yA] = sec.at(sec.len); wallParts.push(header(u, v, zA, yA, zi + .03, S.binHi + .02, σ, S.binLo, c => V(0, S.binHi - .5 - c.y, -c.z))); }
+        for (const B of bays) {
+          const u = Math.max(a, B.a), v = Math.min(b, B.b); if (v - u < .002) continue;
+          const [zA, yA] = secD.at(secD.len); wallParts.push(header(u, v, zA, yA, zi + .03, S.binHi + .02, σ, S.binLo, c => V(0, S.binHi - .5 - c.y, -c.z)));
+        }
+      }
     }
     let cBot = null, cw = 0;
     if (S.center && ng === 3) {
@@ -528,15 +717,23 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       g.rotateY(-Math.PI / 2); g.computeBoundingBox(); const bb = g.boundingBox; g.translate(-(bb.min.x + bb.max.x) / 2, 0, 0);
       inst(g, mats.bin, bx.map(x => T(x, 0, 0)));
       for (const x of bx) for (const sd of [-1, 1]) handle.push(T(x, y0 + .046, sd * (h + .03)));
-      add(rbox(L, .012, cw - .16, .004, Q).translate(xm, y0 - .008, 0), mats.panel);
+      for (const [a, b] of binSpans) panelG.push(rbox(b - a, .012, cw - .16, .004, Q).translate((a + b) / 2, y0 - .008, 0));
       cBot = y0;
     }
     inst(part(rbox(.15, .022, .02, .006, QS), {ao: false}), mats.dark, handle, {cast: false});
     // the coloured air vent/cove lights: a strip on top of each bin row, and a wash strip under the bins
     for (const σ of [1, -1]) {
-      add(new THREE.BoxGeometry(L, .012, .03).translate(xm, S.binHi + .042, σ * (zi + .05)), mats.cove, {cast: false, receive: false});
-      add(new THREE.BoxGeometry(L, .01, .05).translate(xm, S.binLo - .02, σ * (zW - .05)), mats.washStrip, {cast: false, receive: false});
+      for (const [a, b] of binSpans) {
+        coveG.push(new THREE.BoxGeometry(b - a, .012, .03).translate((a + b) / 2, S.binHi + .042, σ * (zi + .05)));
+        washG.push(new THREE.BoxGeometry(b - a, .01, .05).translate((a + b) / 2, S.binLo - .02, σ * (zW - .05)));
+      }
     }
+    if (panelG.length) add(merge(panelG), mats.panel);
+    if (coveG.length) { add(merge(coveG), mats.cove, {cast: false, receive: false}); add(merge(washG), mats.washStrip, {cast: false, receive: false}); }
+
+    add(merge(wallParts), mats.wall);
+    for (const [k, m] of [['reveal', mats.reveal], ['trim', mats.plastic], ['doorGlass', mats.doorGlass]])
+      if (doorKit[k].length) add(merge(doorKit[k]), m);
 
     // ----- ceiling: tall arch on the 787, flat centre on the A350, gentle vault elsewhere -----
     {
@@ -559,37 +756,52 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     for(let i=0,x=x0+.4;x<x1-.3;x+=.5){
       while(i+1<stops.length&&stops[i+1].x<x)i++;
       const a=stops[i],b=stops[i+1]||a,f=b===a?0:Math.max(0,(x-a.x)/(b.x-a.x));
+      if(a.deck||b.deck||x<x0+MD+.1||x>x1-MD-.1)continue;
       a.aisleZ.forEach((z,j)=>{
-        const center=z+(b.aisleZ[j]-z)*f;
+        const center=z+((b.aisleZ[j]??z)-z)*f;
         for(const side of [-1,1])path.push(T(x,.004,center+side*.21));
       });
     }
     const lateral=[];
-    for(const stop of stops)if(stop.cross){
+    for(const stop of stops)if(stop.cross&&stop.aisleZ.length===2){
       for(let z=stop.aisleZ[1]+.30;z<stop.aisleZ[0]-.24;z+=.38)lateral.push(T(stop.x,.004,z));
     }
     if(lateral.length)inst(new THREE.BoxGeometry(.014,.006,.09),mats.path,lateral,{cast:false,receive:false});
     inst(new THREE.BoxGeometry(.11, .006, .01), mats.path, path, {cast: false, receive: false});
 
-    // Service cabinets only at the physical ends. Leave all class transitions open.
-    const faces=[],trim=[],handles=[];
-    for(const [x,dir] of [[x0,1],[x1,-1]]){
-      const r=dir*Math.PI/2;
-      add(new THREE.PlaneGeometry(2*S.R+.4,F.top+.3).rotateY(r).translate(x,(F.top+.3)/2,0),mats.bulk,{cast:false});
-      add(new THREE.PlaneGeometry(.26,.095).rotateY(r).translate(x+dir*.012,1.88,0),mats.exit,{cast:false,receive:false});
-      const n=S.center?4:2;
-      for(let i=-n;i<n;i++){
-        const z=(i+.5)*.57;
-        trim.push(T(x+dir*.032,.88,z));
-        for(const [y,h] of [[.53,.91],[1.18,.35],[1.56,.36]]){
-          faces.push(T(x+dir*.064,y,z).scale(V(1,h,1)));
-          handles.push(T(x+dir*.094,y+h*.27,z));
-        }
-      }
+    // ----- the ends of the deck: bulkheads, galleys, lavatories, closets and the flight deck door -----
+    const kit = {}, Rw = S.R + .06, H = F.top + .05, put = (k, M) => { for (const [n, list] of Object.entries(k)) (kit[n] ||= []).push(...list.map(g => g.applyMatrix4(M))); };
+    const fx = x0 + MD, rx = x1 - MD, ph = narrow ? .45 : .55, lavW = narrow ? .92 : 1, flip = new THREE.Matrix4().makeRotationY(Math.PI);
+    for (const [x, dir] of [[x0, 1], [x1, -1]]) add(new THREE.PlaneGeometry(2 * S.R + .4, F.top + .3).rotateY(dir * Math.PI / 2).translate(x, (F.top + .3) / 2, 0), mats.bulk, {cast: false});
+    // forward: a lavatory and a closet on the left, the galley on the right, the flight deck door between them
+    put(lavatory(lavW, MD, H), T(fx, 0, ph + lavW / 2));
+    if (Rw - ph - lavW > .15) put(closet(Rw - ph - lavW, MD, H, true), T(fx, 0, (Rw + ph + lavW) / 2));
+    put(galley(Rw - ph, MD, H), T(fx, 0, -(Rw + ph) / 2));
+    if (fi >= 0 && !o.upper) {
+      put(deckDoor(Math.min(.86, 2 * ph - .06)), T(x0, 0, 0));
+      kit.dark.push(part(rbox(.1, .15, .016, .01, QS).translate(x0 + MD * .5, 1.3, ph - .008), {ao: false}));
+      kit.vacant.push(part(new THREE.BoxGeometry(.016, .012, .012).translate(x0 + MD * .5 + .02, 1.39, ph - .018), {ao: false}));
+    } else put(closet(2 * ph, MD * .5, H), T(x0 + MD * .5, 0, 0));
+    // aft: the galley across the middle, a lavatory each side of it, closets out to the wall
+    const gR = narrow ? 1.3 : 2.4;
+    put(galley(gR, MD, H), T(rx, 0, 0).multiply(flip));
+    for (const sd of [-1, 1]) {
+      put(lavatory(lavW, MD, H), T(rx, 0, sd * (gR / 2 + lavW / 2)).multiply(flip));
+      if (Rw - gR / 2 - lavW > .15) put(closet(Rw - gR / 2 - lavW, MD, H, true), T(rx, 0, sd * (Rw + gR / 2 + lavW) / 2).multiply(flip));
     }
-    inst(new THREE.BoxGeometry(.045,1.76,.57),mats.dark,trim,{cast:false});
-    inst(new THREE.BoxGeometry(.048,1,.554),mats.panel,faces,{cast:false});
-    inst(new THREE.BoxGeometry(.022,.043,.15),mats.metal,handles,{cast:false});
+    for (const k of ['door', 'dark', 'metal', 'red']) (kit[k] ||= []).push(...doorKit[k]);
+    for (const [k, m] of [['mon', mats.mon], ['seat', mats.leather], ['door', mats.door], ['gal', mats.gal], ['back', mats.back], ['steel', mats.steel], ['dark', mats.dark], ['metal', mats.metal], ['red', mats.red], ['oven', mats.oven], ['deck', mats.deck]])
+      if (kit[k]?.length) add(merge(kit[k]), m);
+    for (const [k, m] of [['vacant', mats.vacant], ['sign', mats.sign], ['light', mats.light], ['lit', mats.vacant]])
+      if (kit[k]?.length) add(merge(kit[k]), m, {cast: false, receive: false});
+    // ceiling exit signs over each door, and a hard floor where the crew work
+    const signs = [];
+    for (const B of bays) for (const dir of [1, -1]) signs.push(part(new THREE.PlaneGeometry(.26, .095).rotateY(dir * Math.PI / 2).translate(B.d + dir * .021, Math.min(F.top - .14, 2.06), 0), {ao: false}));
+    if (signs.length) add(merge(bays.map(B => part(rbox(.04, .11, .3, .01, QS).translate(B.d, Math.min(F.top - .14, 2.06), 0), {ao: false}))), mats.dark, {cast: false});
+    signs.push(...doorKit.exit);
+    if (signs.length) add(merge(signs), mats.exit, {cast: false, receive: false});
+    const hard = [[x0, fi >= 0 ? bays.find(B => B.i === fi)?.b ?? fx + .5 : fx + .5], [ri >= 0 ? bays.find(B => B.i === ri)?.a ?? rx - .5 : rx - .5, x1]];
+    add(merge(hard.map(([a, b]) => new THREE.PlaneGeometry(b - a, fw).rotateX(-Math.PI / 2).translate((a + b) / 2, .002, 0))), mats.vinyl, {cast: false}).receiveShadow = true;
 
     for(const {o,zs,gz,w,P,ng,nRows,rowXs,podded} of sections){
       // ----- seats -----

@@ -1,7 +1,7 @@
 // Route history and the window guide are shared by the itinerary and seat map.
 import {AIRLINES, operatorsFor} from './airlines.js?v=5';
 import {AIRCRAFT,suggestType,windowLetters,sideOf} from './layout.js?v=1';
-import {windowStations} from './profile.js?v=5';
+import {windowStations} from './profile.js?v=6';
 const cache=new Map();
 export async function historyFor(leg) {
   const prefix=leg.origin[0];
