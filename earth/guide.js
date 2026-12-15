@@ -1,7 +1,8 @@
 // Route history and the window guide are shared by the itinerary and seat map.
 import {AIRLINES, operatorsFor} from './airlines.js?v=5';
-import {AIRCRAFT,suggestType,windowLetters,sideOf} from './layout.js?v=1';
-import {windowStations} from './profile.js?v=6';
+import {AIRCRAFT,suggestType,windowLetters,sideOf} from './layout.js?v=2';
+import {windowStations} from './profile.js?v=7';
+import {deckPlan,onUpper} from './lopa.js?v=1';
 const cache=new Map();
 export async function historyFor(leg) {
   const prefix=leg.origin[0];
@@ -48,26 +49,16 @@ export function evidence(l,k,t) {
   return 'Sample aircraft. No matching equipment history for this selection.';
 }
 const rows=new Map();
-// Estimate the gap between a row and the closest window near the eye line.
-// Pitch and cabin origin are illustrative. This is never a claim of actual alignment.
+// Each row's station along the cabin comes from the deck plan (lopa.js), then the gap to the closest window.
+// Typical layouts: this is never a claim about one aircraft's actual alignment.
 export function placement(type,cabin){
   const key=type+cabin;
   if(rows.has(key))return rows.get(key);
-  const t=AIRCRAFT[type], c=t.cabins[cabin], w=windowStations(type,cabin);
-  const pitch=cabin==='Y'?(type.startsWith('A2') ? .76 : .8):cabin==='J'?(t.body==='narrow' ? .97 : 1.6):2.1;
-  const aft=cabin==='Y',dir=aft?-1:1;
-  let x=aft?w.at(-1)-.18:w[0]+(cabin==='J'&&t.cabins.F&&type!=='A388'?5.25:0);
-  const gaps=w.slice(1).map((p,i)=>[w[i],p]).filter(([a,b])=>b-a>.96);
-  const result=[];
-  for(let i=0;i<=c.rows[1]-c.rows[0];i++){
-    // Leave an open area at door stations. Never put a seat in the missing window band.
-    for(const [a,b] of gaps)if(x>a+.22&&x<b-.22)x=aft?a:b;
-    const near=w.reduce((p,q)=>Math.abs(p-x)<Math.abs(q-x)?p:q);
-    const distance=Math.abs(near-x);
-    result.push({row:aft?c.rows[1]-i:c.rows[0]+i,x,pitch,distance,delta:near-x,align:Math.max(0,1-distance/.55)});
-    x+=dir*pitch;
-  }
-  if(aft)result.reverse();
+  const c=AIRCRAFT[type].cabins[cabin], w=windowStations(type,cabin), r=deckPlan(type,onUpper(type,cabin)).rows[cabin];
+  const result=r.xs.map((x,i)=>{
+    const near=w.reduce((p,q)=>Math.abs(p-x)<Math.abs(q-x)?p:q), distance=Math.abs(near-x);
+    return {row:c.rows[0]+i,x,pitch:r.P,distance,delta:near-x,align:Math.max(0,1-distance/.55)};
+  });
   rows.set(key,result);return result;
 }
 export function outlook(l,side) {

@@ -1,6 +1,6 @@
-import {profileSVG,measures} from './profile.js?v=6';
+import {profileSVG,measures} from './profile.js?v=7';
 import {sheets} from './sources.js?v=1';
-import {AIRCRAFT} from './layout.js?v=1';
+import {AIRCRAFT} from './layout.js?v=2';
 
 const $=id=>document.getElementById(id);
 const keys=Object.keys(measures).sort((a,b)=>measures[a].length-measures[b].length);

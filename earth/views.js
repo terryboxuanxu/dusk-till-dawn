@@ -1,10 +1,10 @@
 import {I,scenes} from './art.js?v=2';
-import {airports} from './journey.js?v=1';
-import {AIRCRAFT,CABIN,windowLetters,seatsOf} from './layout.js?v=1';
+import {airports} from './journey.js?v=2';
+import {AIRCRAFT,CABIN,windowLetters,seatsOf} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
-import {dateText,ticketURL,instantInfo} from './simulate.js?v=3';
-import {chooseSeat,evidence} from './guide.js?v=3';
-import {profileSVG} from './profile.js?v=6';
+import {dateText,ticketURL,instantInfo} from './simulate.js?v=4';
+import {chooseSeat,evidence} from './guide.js?v=4';
+import {profileSVG} from './profile.js?v=7';
 export const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export const cap=x=>x[0].toUpperCase()+x.slice(1);
 export const city=k=>esc(airports[k][0].split(/[,(/]/)[0].trim());

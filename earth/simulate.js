@@ -1,7 +1,7 @@
-import {airports,makeTrip,sunSamples,windowSeat} from './journey.js?v=1';
+import {airports,makeTrip,sunSamples,windowSeat} from './journey.js?v=2';
 import {dateKey,zonedTime,clockParts} from './solar.js';
-import {cityViews, AIRCRAFT} from './layout.js?v=1';
-import {airlinesFor, fleetOptions, punctual, chooseSeat} from './guide.js?v=3';
+import {cityViews, AIRCRAFT} from './layout.js?v=2';
+import {airlinesFor, fleetOptions, punctual, chooseSeat} from './guide.js?v=4';
 export const today=c=>dateKey(new Date(),airports[c][3]);
 export const dateText=(key,long=false)=>new Date(key+'T12:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:long?undefined:'short',month:long?'long':'short',day:'numeric',year:'numeric'});
 export const validDate=k=>/^20\d\d-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k))&&new Date(k).toISOString().startsWith(k);

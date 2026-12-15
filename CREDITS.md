@@ -26,6 +26,18 @@ A330 remains the legacy code for the -300 example. A339 is the -900. The 737-800
 
 Run `node earth/Scripts/aircraft.mjs` to write the 13 neutral SVGs, main-deck window stations and illustrative carrier palettes in `earth/assets/aircraft` and `earth/assets/liveries`. The site and exporter use the same functions in `frames.js` and `profile.js`. Forward door and fuselage dimensions anchor the seven windscreen studies. The glass and panel finish are artistic interpretations. Secondary pane geometry and seat offsets are estimates. Carrier colours and titles come from the existing project artwork in `earth/liveries.js`. These studies do not verify fleet membership or route assignment.
 
+## Cabin layouts · consulted 2026-12-14
+
+Typical positions of galleys, lavatories, bars and stairs relative to the passenger doors (`earth/lopa.js`). Written descriptions on airlines' public seat-map pages, used as facts only; no seat-map images or drawings are copied.
+
+- ANA seat maps: [787-8](https://ana.co.jp/en/be/travel-information/seat-map/b787-8), [787-9](https://www.ana.co.jp/en/au/travel-information/seat-map/b787-9), [787-10](https://www.ana.co.jp/en/gb/travel-information/seat-map/b787-10), [777-300ER](https://www.ana.co.jp/en/at/travel-information/seat-map/b777-300er/), [A380](https://www.ana.co.jp/en/us/travel-information/seat-map/a380/), [A320neo](https://www.ana.co.jp/en/gb/travel-information/seat-map/a320), [A321neo](https://www.ana.co.jp/en/us/guide/prepare/seatmap/domestic/a321_neo/), [737-800](https://www.ana.co.jp/en/us/guide/prepare/seatmap/domestic/738/)
+- JAL aircraft and seats: [A350-900](https://jal.co.jp/en/aircraft/conf/359.html), [A350-1000](https://jal.co.jp/jp/en/aircraft/conf/351.html)
+- [Cathay Pacific A330 seating plans](https://www.cathaypacific.com/cx/en_GB/flying-with-us/aircraft-and-fleet/airbus-a330.html)
+- [seatmap.app Garuda Indonesia A330-300 seat ratings](https://seatmap.app/seat-map/garuda-indonesia-a330-300-251), for lavatory positions near doors 3 and 4
+- Boeing airport planning documents, §2.4 typical interior arrangements: [787](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf), [777-200LR/-300ER](https://www.boeing.com/resources/boeingdotcom/commercial/airports/acaps/777-200LR-300ER-F_Rev_G.pdf)
+
+Row ranges were fitted to these layouts (A330 and A330-900 economy 15–49, 787-9 economy 20–47, A350-900 business 1–8 and economy 15–47, A350-1000 business 1–11 and economy 20–57, 777-300ER economy 30–54, A380 upper deck business 6–21). Links to rows that no longer exist move to the nearest valid row.
+
 ## Airport and flight data · snapshot 2026-12-13
 
 - [OurAirports](https://ourairports.com/data/) airports.csv, public domain. Only scheduled-service airports matched to IATA codes and time zones are included in the expanded search. City and position are from this catalogue, falling back to airportsdata for city. Original featured points are retained.

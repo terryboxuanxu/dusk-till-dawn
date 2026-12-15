@@ -493,6 +493,8 @@ body.seat-open .interface:not(.seat-page),body.seat-open #airports,body.seat-ope
 .sp-map[data-cabin=F] .sp-aisle,.sp-map[data-cabin=J] .sp-aisle{width:28px}
 .sp-sunside{position:sticky;top:40px;z-index:1;margin:4px 8px 6px;font-size:11.5px;color:var(--sun);pointer-events:none}
 .sp-sunside.right{text-align:right}
+.sp-mon{display:flex;align-items:center;gap:8px;margin:6px 14px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.sp-mon:before,.sp-mon:after{content:'';flex:1;height:1px;background:var(--hair)}
 .sp-deck{margin:0 0 6px;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
 .sp-credits{margin:4px 0 0;max-width:960px;color:var(--faint)}
 .sp-stage [hidden]{display:none!important}

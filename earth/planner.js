@@ -1,14 +1,14 @@
-import {orbit} from './orbit.js?v=1';
+import {orbit} from './orbit.js?v=2';
 import {I,logo,stars} from './art.js?v=2';
-import {airports,makeTrip} from './journey.js?v=1';
+import {airports,makeTrip} from './journey.js?v=2';
 import {addDays} from './solar.js';
-import {AIRCRAFT,CABIN} from './layout.js?v=1';
+import {AIRCRAFT,CABIN} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
-import {profileSVG} from './profile.js?v=6';
+import {profileSVG} from './profile.js?v=7';
 import {sheets} from './sources.js?v=1';
-import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=3';
-import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=3';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=4';
+import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=4';
+import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=4';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=5';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
 root.innerHTML='<link rel="stylesheet" href="./planner.css?v=4"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
@@ -115,7 +115,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=36');
+      const {seatPage:factory}=await import('./seat.js?v=37');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
@@ -237,7 +237,7 @@ root.addEventListener('click',async e=>{
   if(a==='close'){dialog.close();return}
   if(a==='about')return popup('Dusk Till Dawn',`<p>Explore simulated flights and window views. Check live times and fares with providers. Preferences and the last route stay in this browser.</p>
     <p>Airports · OurAirports (public domain) and airportsdata (MIT). Equipment and arrivals · BTS public data. Operator directory · Wikipedia airport articles. Snapshot Dec 13, 2026.</p>
-    <p>Aircraft · Boeing and Airbus planning dimensions. Illustrative liveries. Earth · NASA Blue Marble and Black Marble, Solar System Scope and EOX 2016 (CC BY 4.0). Buildings © OpenStreetMap contributors (ODbL).</p>
+    <p>Aircraft · Boeing and Airbus planning dimensions. Cabin layouts · typical positions of galleys and lavatories from ANA, JAL, Cathay Pacific and Garuda seat maps, not any one aircraft. Illustrative liveries. Earth · NASA Blue Marble and Black Marble, Solar System Scope and EOX 2016 (CC BY 4.0). Buildings © OpenStreetMap contributors (ODbL).</p>
     <p><a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md" target="_blank" rel="noopener">Sources and licenses ${I('ext')}</a></p><p><a href="./aircraft.html" target="_blank" rel="noopener">Flight deck studies ${I('ext')}</a></p>`);
   if(a==='source')return popup('How we estimate the view','<p>Times follow a great-circle path with slower travel near each airport. We sample the sun every five minutes and interpolate crossings of the geometric horizon. Altitude, cloud and actual turns change visibility.</p><p>Window score out of 100 · View preference 45, clear of wing 25, estimated alignment 20 and distance from cabin ends 10. City guidance is available near selected airports.</p>');
   if(a==='share'){

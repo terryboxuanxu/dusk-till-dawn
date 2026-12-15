@@ -1,6 +1,6 @@
 // A single flight on the Earth globe: airport search, great-circle path, aircraft
 // position tied to the Earth clock. Flat projections stay in ../flight/ (Unfold).
-import {bearing, warp} from './layout.js?v=1';
+import {bearing, warp} from './layout.js?v=2';
 import {rankedAirports} from '../flight/airport-catalog.js';
 import {airports as legacy, schedules} from '../flight/routes.js';
 import {clockParts, sunVector} from './solar.js';

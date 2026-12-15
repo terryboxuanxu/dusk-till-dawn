@@ -31,11 +31,11 @@ const BODY_FAMILY = {narrow: 'b737', wide: 'b777', double: 'a380'};
 const SEAT = {Y: {w: .46, pitch: .8}, R: {w: .56, pitch: .97}, J: {w: .78, pitch: 1.6}, F: {w: .96, pitch: 2.1}};
 // Cabin lighting through the flight, like the mood lighting on current wide bodies.
 const MOODS = {
-  boarding: {cove: '#ffe1bd', wash: '#ffe6c9', sky: '#fff2e2', ground: '#9a8f84', fog: '#cfc6b9', hemi: 1.05, down: .95, exp: 1.04, env: .85, path: .25, read: 0, screen: .45, ceilI: .5, washI: .32},
-  day: {cove: '#eef3ff', wash: '#f3f6ff', sky: '#f2f5ff', ground: '#8d9098', fog: '#c9ced6', hemi: .72, down: .5, exp: 1, env: .7, path: .18, read: 0, screen: .45, ceilI: .38, washI: .22},
-  dawn: {cove: '#ff9a68', wash: '#ffae84', sky: '#ffd6bd', ground: '#7a5c52', fog: '#6e5550', hemi: .6, down: .32, exp: .98, env: .4, path: .55, read: .35, screen: .7, ceilI: .8, washI: .5},
-  dim: {cove: '#ffcf9c', wash: '#ffd6ac', sky: '#e6d6c6', ground: '#4a4038', fog: '#2a2521', hemi: .3, down: .1, exp: .94, env: .2, path: .85, read: .65, screen: .9, ceilI: .32, washI: .28},
-  night: {cove: '#3d56e6', wash: '#5b6df2', sky: '#55639f', ground: '#262b4a', fog: '#0f1328', hemi: .2, down: .04, exp: .96, env: .1, path: 1, read: 1, screen: 1, ceilI: .7, washI: .55}
+  boarding: {cove: '#ffe1bd', wash: '#ffe6c9', sky: '#fff2e2', ground: '#9a8f84', fog: '#cfc6b9', hemi: 1.05, down: .95, exp: 1.04, env: .85, read: 0, screen: .45, ceilI: .5, washI: .32},
+  day: {cove: '#eef3ff', wash: '#f3f6ff', sky: '#f2f5ff', ground: '#8d9098', fog: '#c9ced6', hemi: .72, down: .5, exp: 1, env: .7, read: 0, screen: .45, ceilI: .38, washI: .22},
+  dawn: {cove: '#ff9a68', wash: '#ffae84', sky: '#ffd6bd', ground: '#7a5c52', fog: '#6e5550', hemi: .6, down: .32, exp: .98, env: .4, read: .35, screen: .7, ceilI: .8, washI: .5},
+  dim: {cove: '#ffcf9c', wash: '#ffd6ac', sky: '#e6d6c6', ground: '#4a4038', fog: '#2a2521', hemi: .3, down: .1, exp: .94, env: .2, read: .65, screen: .9, ceilI: .32, washI: .28},
+  night: {cove: '#3d56e6', wash: '#5b6df2', sky: '#55639f', ground: '#262b4a', fog: '#0f1328', hemi: .2, down: .04, exp: .96, env: .1, read: 1, screen: 1, ceilI: .7, washI: .55}
 };
 // Shared with the window view so the frame there has the same opening as the 3D cabin.
 export function windowSpec(type, body) { const F = FAMILY[TYPE_FAMILY[type] || BODY_FAMILY[body]] || FAMILY.b777; return {a: F.a, b: F.b, n: F.n, ec: !!F.ec}; }
@@ -277,6 +277,7 @@ function textures() {
       x.fillStyle = 'rgb(190,190,190)'; x.fillRect(0, 0, w, h);
       for (let i = 0; i < 420; i++) { const v = 130 + Math.random() * 125 | 0; x.fillStyle = `rgba(${v},${v},${v},.4)`; x.fillRect(0, Math.random() * h, w, .5 + Math.random()); }
     }, {repeat: [2, 6], srgb: false}),
+    grille: canvasTex(8, 64, (x, w, h) => { x.fillStyle = '#c9cacc'; x.fillRect(0, 0, w, h); x.fillStyle = '#3c3f44'; for (let i = 0; i < 4; i++) x.fillRect(0, 8 + i * 13, w, 6); }),
     mottle: canvasTex(256, 256, (x, w, h) => noise(x, w, h, '#e6e6e6', .14, 16000, 1.5), {repeat: [3, 3]}),
     grain: canvasTex(256, 256, (x, w, h) => noise(x, w, h, '#808080', .5, 26000, 1.2), {repeat: [5, 5], srgb: false}),
     carpet: canvasTex(512, 512, (x, w, h) => {
@@ -407,27 +408,84 @@ function pod(W, P, aisle, Q, first) {
 // ---------- galleys, lavatories and the flight deck door ----------
 const pm = (g, o = {}) => part(g, {ao: 'soft', ...o});
 // Origin on the floor at the middle of the front face, facing +x, width along z, depth d behind the face.
-function lavatory(w, d, h) {
+function lavatory(w, d, h, dz = 0) {
   const out = {mon: [], door: [], seam: [], dark: [], metal: [], vacant: [], sign: []};
   out.mon.push(pm(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
   const dw = Math.min(.62, w - .14), dh = 1.86;
-  out.seam.push(pm(new THREE.BoxGeometry(.004, dh + .014, dw + .014).translate(.002, (dh + .014) / 2 + .023, 0), {ao: false}));
-  for (const s of [-1, 1]) out.door.push(pm(rbox(.024, dh, dw / 2 - .005, .008, QS).translate(.012, dh / 2 + .03, s * dw / 4)));
-  out.dark.push(pm(rbox(.012, .07, dw * .5, .004, QS).translate(.026, .17, 0)));
-  out.metal.push(pm(rbox(.03, .026, .13, .008, QS).translate(.034, 1.04, -dw * .3)));
-  out.metal.push(pm(rbox(.012, .1, .05, .004, QS).translate(.026, .72, dw * .32)));
-  out.vacant.push(pm(new THREE.BoxGeometry(.008, .026, .072).translate(.026, 1.27, -dw * .3), {ao: false}));
-  out.sign.push(pm(new THREE.PlaneGeometry(.22, .11).rotateY(Math.PI / 2).translate(.003, dh + .15, 0), {ao: false}));
+  // the bi-fold door: two leaves with a hinge line, a recessed pull, the occupied/vacant slide and a no-smoking placard
+  out.seam.push(pm(new THREE.BoxGeometry(.004, dh + .014, dw + .014).translate(.002, (dh + .014) / 2 + .023, dz), {ao: false}));
+  for (const s of [-1, 1]) out.door.push(pm(rbox(.024, dh, dw / 2 - .005, .008, QS).translate(.012, dh / 2 + .03, dz + s * dw / 4)));
+  out.seam.push(pm(new THREE.BoxGeometry(.006, dh - .04, .006).translate(.025, dh / 2 + .03, dz), {ao: false}));
+  out.dark.push(pm(rbox(.012, .07, dw * .5, .004, QS).translate(.026, .17, dz)));
+  out.metal.push(pm(rbox(.03, .026, .13, .008, QS).translate(.034, 1.04, dz - dw * .3)));
+  out.metal.push(pm(rbox(.012, .1, .05, .004, QS).translate(.026, .72, dz + dw * .32)));
+  out.dark.push(pm(rbox(.01, .05, .1, .004, QS).translate(.026, 1.27, dz - dw * .3)));
+  out.vacant.push(pm(new THREE.BoxGeometry(.008, .026, .046).translate(.031, 1.27, dz - dw * .3 + .022), {ao: false}));
+  out.dark.push(pm(rbox(.008, .07, .07, .004, QS).translate(.026, 1.55, dz + dw * .3)));
+  out.sign.push(pm(new THREE.PlaneGeometry(.22, .11).rotateY(Math.PI / 2).translate(.003, dh + .15, dz), {ao: false}));
+  return out;
+}
+// a bar: a counter with a wood top, a backlit panel with shelves of bottles, stowage above
+function bar(w, d, h) {
+  const out = {mon: [], wood: [], light: [], bottle: [], steel: [], seam: [], dark: []};
+  const yT = 1.02, back = .42;
+  out.mon.push(pm(rbox(d - back, yT, w, .03, QS).translate(-(d - back) / 2, yT / 2, 0)));
+  out.mon.push(pm(rbox(.03, h - .02, w + .01, .012, QS).translate(-d + .012, (h - .02) / 2, 0)));
+  out.wood.push(pm(rbox(d - back + .06, .04, w + .02, .012, QS).translate(-(d - back) / 2 + .03, yT + .02, 0)));
+  out.light.push(pm(new THREE.BoxGeometry(.01, .012, w - .1).translate(.006, .12, 0), {ao: false}));
+  out.mon.push(pm(rbox(back, h, w, .02, QS).translate(-d + back / 2, h / 2, 0)));
+  out.light.push(pm(new THREE.BoxGeometry(.006, .5, w - .2).translate(-d + back + .004, 1.42, 0), {ao: false}));
+  for (const y of [1.2, 1.46]) {
+    out.steel.push(pm(rbox(.14, .012, w - .2, .004, QS).translate(-d + back + .07, y, 0)));
+    const n = Math.max(3, Math.floor((w - .3) / .14));
+    for (let i = 0; i < n; i++) { const bh = .17 + .08 * hash(i + y * 7); out.bottle.push(pm(new THREE.CylinderGeometry(.018, .024, bh, 10).translate(-d + back + .07, y + .006 + bh / 2, (i - (n - 1) / 2) * .14), {ao: false})); }
+  }
+  for (let y = 1.75; y + .2 < h - .02; y += .22) out.mon.push(pm(rbox(.02, .2, w - .04, .006, QS).translate(-d + back + .01, y + .1, 0)));
+  return out;
+}
+// stairs between the decks. Main deck: a flight rising toward the back of the monument, with side walls and handrails.
+// Upper deck: the stairwell, the top of the flight dropping away inside a balustrade.
+function stairs(w, d, h, upper) {
+  const out = {mon: [], dark: [], metal: [], vinyl: [], well: []}, n = 13, rise = 2.75 / n, run = (d - .2) / n, sw = w - .12;
+  if (!upper) {
+    for (let i = 0; i < n; i++) {
+      const x = -.1 - run * (i + .5), y = rise * (i + 1);
+      out.vinyl.push(pm(new THREE.BoxGeometry(run + .01, .03, sw).translate(x, y - .015, 0)));
+      out.mon.push(pm(new THREE.BoxGeometry(.012, rise, sw).translate(x + run / 2, y - rise / 2, 0)));
+      out.dark.push(pm(new THREE.BoxGeometry(.02, .02, sw).translate(x + run / 2 - .004, y - .008, 0)));
+    }
+    for (const s of [-1, 1]) {
+      const g = new THREE.Shape(); g.moveTo(0, 0); g.lineTo(0, 1.05); g.lineTo(-d + .1, h); g.lineTo(-d, h); g.lineTo(-d, 0); g.lineTo(0, 0);
+      out.mon.push(pm(new THREE.ExtrudeGeometry(g, {depth: .06, bevelEnabled: false}).translate(0, 0, -.03 + s * (w / 2 - .03))));
+      out.metal.push(pm(tube(V(-.05, .98, s * (sw / 2 - .05)), V(-d + .2, .98 + 2.75 * (d - .25) / (d - .2), s * (sw / 2 - .05)), .02, 8)));
+    }
+  } else {
+    // the well: a dark shaft below the floor, the top steps going down, a glass-topped balustrade on three sides
+    out.well.push(pm(new THREE.BoxGeometry(d, .02, sw).translate(-d / 2, -2.6, 0), {ao: false}));
+    for (const s of [-1, 1]) out.well.push(pm(new THREE.PlaneGeometry(d, 2.6).rotateY(s > 0 ? Math.PI : 0).translate(-d / 2, -1.3, s * sw / 2), {ao: false}));
+    out.well.push(pm(new THREE.PlaneGeometry(sw, 2.6).rotateY(Math.PI / 2).translate(-d, -1.3, 0), {ao: false}));
+    for (let i = 0; i < n; i++) {
+      const x = -.05 - run * (i + .5), y = -rise * i;
+      out.vinyl.push(pm(new THREE.BoxGeometry(run + .01, .03, sw).translate(x, y - .015, 0)));
+      out.mon.push(pm(new THREE.BoxGeometry(.012, rise, sw).translate(x - run / 2, y - rise / 2, 0)));
+    }
+    for (const [ax, az, bx, bz] of [[0, w / 2, -d, w / 2], [0, -w / 2, -d, -w / 2], [-d, w / 2, -d, -w / 2]]) {
+      const len = Math.hypot(bx - ax, bz - az), m = new THREE.Matrix4().makeRotationY(Math.atan2(-(bz - az), bx - ax)).setPosition((ax + bx) / 2, 0, (az + bz) / 2);
+      out.mon.push(part(rbox(len, .78, .05, .015, QS).translate(0, .39, 0), {m, ao: 'soft'}));
+      out.metal.push(part(rbox(len + .04, .045, .07, .02, QS).translate(0, 1.0, 0), {m, ao: false}));
+      for (let k = 0; k <= Math.floor(len / .5); k++) out.metal.push(part(new THREE.CylinderGeometry(.012, .012, .22, 8).translate(-len / 2 + k * len / Math.floor(len / .5), .89, 0), {m, ao: false}));
+    }
+  }
   return out;
 }
 function closet(w, d, h, jump, plain) {
-  const out = {mon: [], seam: [], dark: [], metal: [], seat: []};
+  const out = {mon: [], seam: [], dark: [], metal: [], jump: []};
   out.mon.push(pm(rbox(d, h, w, .03, QS).translate(-d / 2, h / 2, 0)));
   const dw = Math.min(.55, w - .1);
   if (jump && w > .52) {
     // a cabin crew jumpseat, folded up against the monument, with its harness
-    out.dark.push(pm(rbox(.03, 1.0, .5, .01, QS).translate(.015, .98, 0)));
-    out.seat.push(pm(rbox(.07, .44, .44, .025, QS).translate(.06, .78, 0)), pm(rbox(.05, .5, .44, .02, QS).translate(.055, 1.25, 0)));
+    out.seam.push(pm(rbox(.02, 1.04, .52, .01, QS).translate(.01, .98, 0)));
+    out.jump.push(pm(rbox(.07, .44, .44, .025, QS).translate(.06, .78, 0)), pm(rbox(.05, .5, .44, .02, QS).translate(.055, 1.25, 0)));
     for (const sd of [-1, 1]) out.dark.push(pm(new THREE.BoxGeometry(.01, .62, .04).translate(.083, 1.18, sd * .11)));
     out.metal.push(pm(rbox(.02, .05, .08, .008, QS).translate(.09, .94, 0)));
   } else if (dw > .2 && !plain) {
@@ -447,9 +505,11 @@ function lavPair(w, d, h) {
 }
 // Carts below the work deck, a recessed work area with a beverage maker, ovens and stowage units above.
 function galley(w, d, h) {
-  const out = {gal: [], steel: [], seam: [], dark: [], red: [], oven: [], back: [], light: [], lit: []};
+  const out = {gal: [], mon: [], steel: [], seam: [], dark: [], red: [], oven: [], back: [], light: [], lit: []};
   const yC = .97, yU = 1.35, rec = .32;
   out.gal.push(pm(rbox(d, yC, w, .02, QS).translate(-d / 2, yC / 2, 0)));
+  // the back is a cabin bulkhead, faced like the other monuments
+  out.mon.push(pm(rbox(.03, h - .02, w + .01, .012, QS).translate(-d + .012, (h - .02) / 2, 0)));
   out.back.push(pm(rbox(d - rec, yU - yC + .04, w - .04, .01, QS).translate(-rec - (d - rec) / 2, (yC + yU) / 2, 0)));
   out.gal.push(pm(rbox(d, h - yU, w, .02, QS).translate(-d / 2, (yU + h) / 2, 0)));
   for (const s of [-1, 1]) out.gal.push(pm(rbox(rec, yU - yC, .03, .008, QS).translate(-rec / 2, (yC + yU) / 2, s * (w / 2 - .015))));
@@ -541,9 +601,9 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     return {
       wall: std({color: '#f0eee9', roughness: .46, roughnessMap: TX.smudge, vertexColors: true, emissive: '#000000', emissiveMap: TX.wash, shadowSide: THREE.DoubleSide}),
       reveal: phys({color: '#f6f5f1', roughness: .28, clearcoat: .35, clearcoatRoughness: .2, envMapIntensity: 1.3, vertexColors: true, shadowSide: THREE.DoubleSide}),
-      bin: phys({color: '#f8f7f4', roughness: .24, roughnessMap: TX.smudge, clearcoat: .6, clearcoatRoughness: .14, envMapIntensity: 1.6}),
+      bin: phys({color: '#f8f7f4', roughness: .24, roughnessMap: TX.smudge, clearcoat: .6, clearcoatRoughness: .14, envMapIntensity: 1.6, emissive: '#000000'}),
       ceil: std({color: '#ffffff', map: TX.panel, roughness: .6, emissive: '#000000', emissiveMap: TX.ceil, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide}),
-      panel: std({color: '#d9d7d2', roughness: .34}),
+      panel: std({color: '#d9d7d2', roughness: .34, emissive: '#000000'}),
       plastic: phys({color: '#e2e0db', roughness: .34, clearcoat: .3, clearcoatRoughness: .2, vertexColors: true}),
       dark: phys({color: '#2d3036', roughness: .32, metalness: .15, clearcoat: .35, clearcoatRoughness: .22, vertexColors: true}),
       metal: std({color: '#cfd3d8', roughness: .16, metalness: .95, envMapIntensity: 1.3, vertexColors: true}),
@@ -560,7 +620,11 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       hi: basic({color: '#8cc4ff', transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
       floor: std({map: TX.carpet, roughness: .96}),
       cove: basic({color: '#ffe1bd'}), washStrip: basic({color: '#ffe6c9'}),
-      path: basic({color: '#b9c7d8', transparent: true, opacity: .3, depthWrite: false}),
+      well: std({color: '#2a2b2e', roughness: .9, side: THREE.DoubleSide}),
+      grille: std({color: '#9a9ca0', roughness: .7, map: TX.grille}),
+      curtain: phys({color: seat.clone().lerp(new THREE.Color('#b8bcc4'), .55), roughness: .95, map: TX.mottle, sheen: .5, sheenRoughness: .6, sheenColor: '#c9ccd2', vertexColors: true}),
+      jump: phys({color: '#6a7078', roughness: .7, map: TX.mottle, sheen: .4, sheenRoughness: .6, sheenColor: '#9aa0a8', vertexColors: true}),
+      bottle: phys({color: '#6a4524', roughness: .08, metalness: .1, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2, transparent: true, opacity: .85}),
       contact: basic({map: TX.contact, transparent: true, depthWrite: false, opacity: .55}),
       lit: basic({color: '#fff1c9', transparent: true, opacity: 0, toneMapped: false}),
       glow: basic({map: TX.glow, color: '#ffd9a0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}),
@@ -617,71 +681,62 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     const sections=o.sections.map(arrange).sort((a,b)=>a.rowXs[0]-b.rowXs[0]);
     const {ng,gz}=sections.at(-1);
     const seats=sections.flatMap(({o,rowXs,rows,aisleZ,P})=>rowXs.map((x,i)=>({x,row:rows[0]+i,cabin:o.cabin,aisleZ,P})));
-    const stops=[];
-    for(const next of seats){
-      const last=stops.at(-1);
-      if(last){
-        const gap=next.x-last.x, n=Math.ceil(gap/1.65);
-        for(let i=1;i<n;i++){
-          const f=i/n;
-          // Allow lateral movement only where both rows leave room in front of the next seat.
-          const x=last.x+gap*f,front=next.cabin==='Y'?.48:next.P*.94-.52;
-          const cross=next.aisleZ.length===2&&x-last.x>.85&&next.x-x>front+.30;
-          stops.push({x,from:last.cabin,to:next.cabin,cross,
-            aisleZ:last.aisleZ.map((z,j)=>z+(next.aisleZ[j]-z)*f)});
-        }
-      }
-      stops.push(next);
-    }
-    const closest=x=>seats.reduce((a,b)=>Math.abs(x-a.x)<=Math.abs(x-b.x)?a:b);
-    // Each deck ends at a door with its galley and lavatories; the main deck starts at the flight deck door.
-    const p = o.pitchW || S.pitchW, narrow = o.body === 'narrow';
-    const DOOR = o.doors || {list: [], width: narrow ? .86 : 1.07}, MD = narrow ? 1 : 1.12, DH = narrow ? 1.84 : 1.93;
-    const first = seats[0], last = seats.at(-1), seatFront = first.x - first.P * .55, seatBack = last.x + last.P * .5;
+    // ----- the deck plan (lopa.js): monuments and door areas first, the seats between them -----
+    const plan = o.plan, p = o.pitchW || S.pitchW, narrow = o.body === 'narrow';
+    const DOOR = o.doors || {list: [], width: narrow ? .86 : 1.07}, DH = narrow ? 1.84 : 1.93;
+    const first = seats[0], last = seats.at(-1);
+    const x0 = plan.x0, x1 = plan.x1, L = x1 - x0, xm = (x0 + x1) / 2, zW = sec.wz(S.binLo), zi = zW - S.binD;
+    const Rw = S.R + .06, H = F.top + .05, blocks = plan.blocks;
     const bayOf = d => {
       const nw = Math.min(9, ...o.windows.map(w => Math.abs(w - d))), bh = Math.min(DOOR.width / 2 + .16, nw - p / 2 - .004);
       return {d, a: d - bh, b: d + bh, dh: Math.max(.3, Math.min(DOOR.width / 2, bh - .07))};
     };
-    const fi = DOOR.list.findLastIndex(d => d < first.x - .2), ri = DOOR.list.findIndex(d => d > last.x + .2);
-    const x0 = fi >= 0 ? bayOf(DOOR.list[fi]).a - MD - .02 : seatFront - 1.4 - MD;
-    const x1 = ri >= 0 ? bayOf(DOOR.list[ri]).b + .02 + MD : seatBack + .85 + MD;
-    const bays = DOOR.list.map((d, i) => ({...bayOf(d), i})).filter(b => b.a > x0 + MD - .05 && b.b < x1 - MD + .05);
-    const L=x1-x0,xm=(x0+x1)/2,zW=sec.wz(S.binLo),zi=zW-S.binD;
+    const bays = plan.doors.map(D => ({...bayOf(D.d), i: D.i, way: [D.a, D.b]})).filter(B => B.a > x0 && B.b < x1);
     const doorName = i => (o.upper ? 'Upper deck door ' : 'Door ') + (i + 1);
+    const has = (B, ...ats) => B.items.some(([, at]) => ats.includes(at));
+    // walking stops: each row, more in long gaps, one in each door area
+    const stops = [];
+    for (const next of seats) {
+      const prev = stops.at(-1);
+      if (prev) {
+        const gap = next.x - prev.x, n = Math.ceil(gap / 1.65);
+        for (let i = 1; i < n; i++) {
+          const f = i / n, x = prev.x + gap * f, room = next.cabin === 'Y' ? .48 : next.P * .94 - .52;
+          stops.push({x, from: prev.cabin, to: next.cabin, cross: next.aisleZ.length === 2 && x - prev.x > .85 && next.x - x > room + .3,
+            aisleZ: prev.aisleZ.map((z, j) => z + (next.aisleZ[j] - z) * f)});
+        }
+      }
+      stops.push(next);
+    }
+    const closest = x => seats.reduce((a, b) => Math.abs(x - a.x) <= Math.abs(x - b.x) ? a : b);
+    const insertStop = (x, props) => {
+      let k = stops.findIndex(st => st.x > x); if (k < 0) k = stops.length;
+      const pv = stops[k - 1] || stops[k], nx = stops[k] || pv;
+      const st = {x, aisleZ: pv.aisleZ, cross: pv.aisleZ.length === 2, from: pv.cabin ?? pv.to, to: nx.cabin ?? nx.from, ...props};
+      stops.splice(k, 0, st); return st;
+    };
+    // no stepping sideways past a centre monument
+    for (const st of stops) if (st.cross && blocks.some(B => st.x > B.x0 - .3 && st.x < B.x1 + .3 && has(B, 'C', 'ALL'))) st.cross = false;
+    const NAMES = {lav: 'lavatories', galley: 'galley', bar: 'bar', stairs: 'stairs', closet: 'closets'};
+    const what = i => { const w = [...new Set(blocks.filter(B => B.door === i && !B.end).flatMap(B => B.items.map(([k]) => NAMES[k])))].join(' and '); return w ? ' · ' + w[0].toUpperCase() + w.slice(1) : ''; };
+    for (const B of bays) {
+      if (B.d < first.x || B.d > last.x) continue;
+      const k = stops.findIndex(st => Math.abs(st.x - B.d) < .4 && st.row === undefined), label = doorName(B.i) + what(B.i);
+      if (k >= 0) Object.assign(stops[k], {x: B.d, cross: stops[k].aisleZ.length === 2, label, way: B.way});
+      else insertStop(B.d, {label, way: B.way});
+      // one stop for the door area, not two
+      for (let j = stops.length - 1; j >= 0; j--) if (stops[j].row === undefined && !stops[j].label && Math.abs(stops[j].x - B.d) < .8) stops.splice(j, 1);
+    }
+    // the ends of the deck: the flight deck door and the forward galley, or the stairs; the aft galley
+    const fb = blocks.find(B => B.end === 'front'), rb = blocks.find(B => B.end === 'rear'), lastDoor = plan.doors.at(-1);
     const end = (s, x, label) => ({x, aisleZ: s.aisleZ, cross: s.aisleZ.length === 2, from: s.cabin, to: s.cabin, label});
-    stops.unshift(end(first, fi >= 0 ? DOOR.list[fi] : x0 + MD + 1.0, (fi >= 0 ? doorName(fi) + ' · ' : '') + 'Galley and lavatory'));
-    if (fi >= 0 && !o.upper) stops.unshift({x: x0 + MD - .12, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Flight deck door'});
-    stops.push(end(last, ri >= 0 ? Math.max(seatBack + .3, Math.min(DOOR.list[ri], bayOf(DOOR.list[ri]).b + .02 - .95)) : x1 - MD - .45, (ri >= 0 ? doorName(ri) + ' · ' : '') + 'Aft galley'));
-    // Mid-cabin monuments on wide bodies: lavatories beside the door crossovers, galleys between classes.
-    // Each open stretch between two rows keeps a crossover at its doors (or its middle); blocks fill the rest.
-    const mids = [], sideMon = [], centerMon = [], secOf = c => sections.find(t => t.o.cabin === c);
-    const ext = g => [Math.min(g.a, g.b), Math.max(g.a, g.b)];
-    if (!narrow) for (let i = 0; i + 1 < seats.length; i++) {
-      const A = seats[i], B = seats[i + 1], SA = secOf(A.cabin), SB = secOf(B.cabin);
-      const a = A.x + Math.max(.5, A.P * .36), b = B.x - Math.max(.78, B.P * .66 + .1);
-      if (b - a < .9 || SA.ng !== 3 || SB.ng !== 3) continue;
-      // a short door crossover keeps an 80 cm passage at the end nearer the door, so a lavatory block still fits
-      const doors = bays.filter(D => D.d > a - .6 && D.d < b + .6), short = b - a < 2.6;
-      const pass = doors.map(D => short ? (D.d < (a + b) / 2 ? [a, a + .8] : [b - .8, b]) : [D.d - .45, D.d + .45]);
-      if (!doors.length && b - a >= 3.2) pass.push([(a + b) / 2 - .5, (a + b) / 2 + .5]);
-      const centre = minus([[a, b]], pass).flatMap(([u, v]) => { if (v - u <= 2.6) return [[u, v]]; const m = (u + v) / 2; pass.push([m - .5, m + .5]); return [[u, m - .5], [m + .5, v]]; }).filter(([u, v]) => v - u >= .9);
-      const side = minus(minus([[a, b]], pass), doors.map(D => [D.a - .05, D.b + .05])).filter(([u, v]) => v - u >= .95);
-      const [cA0, cA1] = ext(SA.gz[1]), [cB0, cB1] = ext(SB.gz[1]);
-      mids.push({a, b, door: doors.length > 0, pass, centre, side, lo: Math.max(cA0, cB0), hi: Math.min(cA1, cB1),
-        zl: Math.max(ext(SA.gz[0])[0], ext(SB.gz[0])[0]), zr: Math.min(ext(SA.gz[2])[1], ext(SB.gz[2])[1])});
-      centerMon.push(...centre); sideMon.push(...side);
-    }
-    // no crossing through a block; every crossover gets a stop
-    for (const st of stops) if (st.cross && centerMon.some(([u, v]) => st.x > u - .3 && st.x < v + .3)) st.cross = false;
-    for (const m of mids) for (const [u, v] of m.pass) {
-      const c = (u + v) / 2;
-      if (c < m.a - .6 || c > m.b + .6 || stops.some(st => st.cross && st.x > u - .05 && st.x < v + .05)) continue;
-      let k = stops.findIndex(st => st.x > c); if (k < 0) k = stops.length;
-      const pv = stops[k - 1] || stops[0], nx = stops[k] || pv;
-      stops.splice(k, 0, {x: c, aisleZ: pv.aisleZ, cross: pv.aisleZ.length === 2, from: pv.cabin ?? pv.to, to: nx.cabin ?? nx.from, label: m.door ? undefined : 'Galley'});
-    }
-    for (const st of stops) if (!st.label && st.row === undefined) { const b = bays.find(b => st.x > b.a - .3 && st.x < b.b + .3); if (b) st.label = doorName(b.i); }
+    if (!o.upper) {
+      stops.unshift(end(first, plan.doors[0].d, doorName(0) + ' · Galley and lavatory'));
+      stops.unshift({x: fb.x1 - .12, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Flight deck door'});
+    } else stops.unshift({x: fb.x1 + .35, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Forward stairs'});
+    stops.push(end(last, Math.max(last.x + .3, Math.min(lastDoor.d, rb.x0 - .95)), doorName(lastDoor.i) + ' · Aft galley'));
     cfg={...o,x0,x1,stops};
+    if (debugStats) { canvas.__stops = stops.map(st => [+st.x.toFixed(2), st.row ?? st.label ?? "", st.cross ? 1 : 0]); canvas.__look = (dy, p) => { yaw += dy * Math.PI / 180; pitch = p; dirty = true; }; canvas.__walkTo = (i, face, side) => { if (side) cfg.side = side; cfg.position = i; anim = null; const r = walk(0, face); anim = null; base.copy(V(stops[i].cross ? stops[i].x : stops[i].x + .18, 1.56, cfg.side === 'left' ? Math.max(...stops[i].aisleZ) : Math.min(...stops[i].aisleZ))); yaw = face * Math.PI / 2; dirty = true; return r; }; }
 
     // ----- sidewalls with real window openings and moulded reveals -----
     const sw = sec.sOf(F.y), Hh = Math.min(F.b + .045 + .075, sec.len - sw - .03), th = angles(Q.th, p / 2, Hh);
@@ -741,7 +796,9 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     applyShades();
 
     // ----- overhead bins in 1.06 m segments, with door seams and latches -----
-    const segL = 1.06, binZone = minus([[Math.max(x0 + MD, seatFront - .3), Math.min(x1 - MD, seatBack + .3)]], bays.map(B => [B.a - .02, B.b + .02]));
+    // monuments run up to the ceiling, so there are no bins over them
+    const sideMon = blocks.map(B => [B.x0, B.x1]), centerMon = sideMon;
+    const segL = 1.06, binZone = minus([[x0, x1]], bays.map(B => [B.a - .02, B.b + .02]));
     const fit = zones => zones.flatMap(([a, b]) => { const n = Math.floor((b - a) / segL + .02); if (n < 1) return []; const c = (a + b) / 2; return [[c - n * segL / 2, c + n * segL / 2, n]]; });
     const runs = l => l.flatMap(([a, , n]) => [...Array(n)].map((_, i) => a + segL * (i + .5)));
     const binSpans = fit(minus(binZone, sideMon.map(([u, v]) => [u - .02, v + .02]))), cSpans = fit(minus(binZone, centerMon.map(([u, v]) => [u - .02, v + .02])));
@@ -804,81 +861,118 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       add(g, mats.ceil);
     }
 
-    // ----- floor, carpet, contact shadows and the floor-level path lights along each aisle -----
-    const fw = 2 * sec.wz(0) + .2;
-    TX.carpet.repeat.set(L / 1.6, fw / 1.6);
-    const fl = add(new THREE.PlaneGeometry(L, fw).rotateX(-Math.PI / 2).translate(xm, 0, 0), mats.floor, {cast: false});
-    fl.receiveShadow = true;
-    const path = [];
-    for(let i=0,x=x0+.4;x<x1-.3;x+=.5){
-      while(i+1<stops.length&&stops[i+1].x<x)i++;
-      const a=stops[i],b=stops[i+1]||a,f=b===a?0:Math.max(0,(x-a.x)/(b.x-a.x));
-      if(a.deck||b.deck||x<x0+MD+.1||x>x1-MD-.1)continue;
-      a.aisleZ.forEach((z,j)=>{
-        const center=z+((b.aisleZ[j]??z)-z)*f;
-        for(const side of [-1,1])path.push(T(x,.004,center+side*.21));
-      });
-    }
-    const lateral=[];
-    for(const stop of stops)if(stop.cross&&stop.aisleZ.length===2){
-      for(let z=stop.aisleZ[1]+.30;z<stop.aisleZ[0]-.24;z+=.38)lateral.push(T(stop.x,.004,z));
-    }
-    if(lateral.length)inst(new THREE.BoxGeometry(.014,.006,.09),mats.path,lateral,{cast:false,receive:false});
-    inst(new THREE.BoxGeometry(.11, .006, .01), mats.path, path, {cast: false, receive: false});
-
-    // ----- the ends of the deck: bulkheads, galleys, lavatories, closets and the flight deck door -----
-    const kit = {}, Rw = S.R + .06, H = F.top + .05, put = (k, M) => { for (const [n, list] of Object.entries(k)) (kit[n] ||= []).push(...list.map(g => g.applyMatrix4(M))); };
-    const fx = x0 + MD, rx = x1 - MD, ph = narrow ? .45 : .55, lavW = narrow ? .92 : 1, flip = new THREE.Matrix4().makeRotationY(Math.PI);
-    for (const [x, dir] of [[x0, 1], [x1, -1]]) add(new THREE.PlaneGeometry(2 * S.R + .4, F.top + .3).rotateY(dir * Math.PI / 2).translate(x, (F.top + .3) / 2, 0), mats.bulk, {cast: false});
-    // forward: a lavatory and a closet on the left, the galley on the right, the flight deck door between them
-    put(lavatory(lavW, MD, H), T(fx, 0, ph + lavW / 2));
-    if (Rw - ph - lavW > .15) put(closet(Rw - ph - lavW, MD, H, true), T(fx, 0, (Rw + ph + lavW) / 2));
-    put(galley(Rw - ph, MD, H), T(fx, 0, -(Rw + ph) / 2));
-    if (fi >= 0 && !o.upper) {
-      put(deckDoor(Math.min(.86, 2 * ph - .06)), T(x0, 0, 0));
-      kit.dark.push(part(rbox(.1, .15, .016, .01, QS).translate(x0 + MD * .5, 1.3, ph - .008), {ao: false}));
-      kit.vacant.push(part(new THREE.BoxGeometry(.016, .012, .012).translate(x0 + MD * .5 + .02, 1.39, ph - .018), {ao: false}));
-    } else put(closet(2 * ph, MD * .5, H), T(x0 + MD * .5, 0, 0));
-    // aft: the galley across the middle, a lavatory each side of it, closets out to the wall
-    const gR = narrow ? 1.3 : 2.4;
-    put(galley(gR, MD, H), T(rx, 0, 0).multiply(flip));
-    for (const sd of [-1, 1]) {
-      put(lavatory(lavW, MD, H), T(rx, 0, sd * (gR / 2 + lavW / 2)).multiply(flip));
-      if (Rw - gR / 2 - lavW > .15) put(closet(Rw - gR / 2 - lavW, MD, H, true), T(rx, 0, sd * (Rw + gR / 2 + lavW) / 2).multiply(flip));
-    }
-    for (const m of mids) {
-      const W = m.hi - m.lo, zc = (m.hi + m.lo) / 2, typ = m.door ? 'lav' : 'galley';
-      const crossing = x => m.pass.some(([u, v]) => Math.abs(u - x) < .02 || Math.abs(v - x) < .02);
-      const block = d => typ === 'lav' ? lavPair(W, d, H) : galley(W, d, H);
-      for (const [u, v] of m.centre) {
-        const l = v - u, fwd = crossing(u), aft = crossing(v), atAft = k => put(k, T(v, 0, zc)), atFwd = k => put(k, T(u, 0, zc).multiply(flip));
-        if (fwd && aft && l >= 1.9) { atAft(block(l / 2)); atFwd(block(l / 2)); }
-        else if (fwd || aft) {
-          const d = Math.min(l, typ === 'lav' ? 1.05 : 1.1), rest = l - d;
-          (aft ? atAft : atFwd)(block(d));
-          if (rest > .15) (aft ? atFwd : atAft)(closet(W, rest, H, false, true));
-        } else atAft(closet(W, l, H, false, true));
+    // ----- monuments from the deck plan: lavatories, galleys, bars, closets and stairs, each facing its door area -----
+    const kit = {}, flip = new THREE.Matrix4().makeRotationY(Math.PI);
+    const put = (k, M) => { for (const [n, list] of Object.entries(k)) (kit[n] ||= []).push(...list.map(g => g.applyMatrix4(M))); };
+    const secNear = x => sections.reduce((a, s) => { const d = Math.min(...s.rowXs.map(r => Math.abs(r - x))); return d < a.d ? {s, d} : a; }, {s: sections[0], d: 1e9}).s;
+    // across the cabin: left wall to the left aisle, between the aisles, right aisle to the right wall
+    const spansOf = B => {
+      if (B.end === 'front') { const ph = narrow ? .45 : .55; return {L: [ph, Rw], C: [-ph, ph], R: [-Rw, -ph]}; }
+      if (B.end === 'rear') { const c = has(B, 'ALL') ? Rw - (narrow ? .5 : .95) : narrow ? .55 : 1.2; return {L: [c, Rw], C: [-c, c], R: [-Rw, -c], ALL: [-c, c]}; }
+      const s = secNear(B.face > 0 ? B.x0 - 1 : B.x1 + 1), A = s.aisleZ, ph = Math.max(.27, s.aisle / 2 + .02);
+      if (A.length < 2) return {L: [A[0] + ph, Rw], C: [A[0] - ph, A[0] + ph], R: [-Rw, A[0] - ph]};
+      return {L: [A[0] + ph, Rw], C: [A[1] + ph, A[0] - ph], R: [-Rw, A[1] - ph]};
+    };
+    const lavMax = narrow ? .95 : 1.05, lavD = narrow ? .95 : 1, holes = [];
+    for (const B of blocks) {
+      const sp = spansOf(B), dep = B.x1 - B.x0, fx = B.face > 0 ? B.x1 : B.x0, sg = B.face, jump = !B.filler;
+      const at = (z, d0 = 0) => B.face > 0 ? T(fx - d0, 0, z) : T(fx + d0, 0, z).multiply(flip);
+      const used = new Set();
+      for (const [k, lat] of B.items) {
+        const [za, zb] = sp[lat] || sp.C, w = zb - za, zc = (za + zb) / 2; used.add(lat === 'ALL' ? 'C' : lat);
+        if (w < .3) continue;
+        if (k === 'lav') {
+          const ld = Math.min(dep, lavD);
+          if (lat === 'C' || lat === 'ALL') {
+            if (w >= 1.75) put(lavPair(w, ld, H), at(zc));
+            else {
+              const lw = Math.min(w, 1.5); put(lavatory(lw, ld, H), at(zc));
+              if (w - lw > .15) for (const sd of [-1, 1]) put(closet((w - lw) / 2, ld, H, false, true), at(zc + sd * (lw + (w - lw) / 2) / 2));
+            }
+          } else {
+            // a side lavatory takes the inboard end, its door by the aisle; a closet (with a crew seat) fills to the wall
+            const lw = Math.min(w, lavMax), dir = lat === 'L' ? 1 : -1, inner = lat === 'L' ? za : zb, zl = inner + dir * lw / 2;
+            const dzw = -dir * Math.max(0, lw / 2 - Math.min(.62, lw - .14) / 2 - .05);
+            put(lavatory(lw, ld, H, sg * dzw), at(zl));
+            const rest = w - lw; if (rest > .15) put(closet(rest, ld, H, jump && rest > .52, !jump), at(inner + dir * (lw + rest / 2)));
+          }
+          if (dep - ld > .15) put(closet(w, dep - ld, H, false, true), at(zc, ld));
+        } else if (k === 'galley') put(galley(w, dep, H), at(zc));
+        else if (k === 'bar') put(bar(w, dep, H), at(zc));
+        else if (k === 'stairs') {
+          put(stairs(w, dep, H, o.upper), at(zc));
+          if (o.upper) holes.push([B.x0 + .02, B.x1 - .02, za + .06, zb - .06]);
+        } else put(closet(w, dep, H, false, B.filler && w < .5), at(zc));
       }
-      for (const [u, v] of m.side) for (const σ of [1, -1]) {
-        const l = v - u, n = Math.max(1, Math.min(2, Math.floor(l / .95))), wl = Math.min(1.1, l / n), zE = σ > 0 ? m.zl : -m.zr, dep = Rw - zE;
-        const R = new THREE.Matrix4().makeRotationY(σ * Math.PI / 2);
-        for (let i = 0; i < n; i++) put(lavatory(wl, dep, H), T(u + wl * (i + .5), 0, σ * zE).multiply(R));
-        if (l - n * wl > .15) put(closet(l - n * wl, dep, H, false, true), T(u + n * wl + (l - n * wl) / 2, 0, σ * zE).multiply(R));
+      // the rest of a door's monument block: closets, with crew seats facing the door area
+      for (const lat of narrow ? ['L', 'R'] : ['L', 'C', 'R']) {
+        if (used.has(lat) || (B.end === 'front' && lat === 'C')) continue;
+        if (B.end === 'rear' && has(B, 'ALL') && lat === 'C') continue;
+        const [za, zb] = sp[lat], w = zb - za; if (w < .3) continue;
+        put(closet(w, dep, H, jump && w > .52, false), at((za + zb) / 2));
+      }
+      if (B.end === 'front' && !o.upper) {
+        const ph = narrow ? .45 : .55;
+        put(deckDoor(Math.min(.86, 2 * ph - .06)), T(x0, 0, 0));
+        (kit.dark ||= []).push(part(rbox(.1, .15, .016, .01, QS).translate(x0 + dep * .5, 1.3, ph - .008), {ao: false}));
+        (kit.vacant ||= []).push(part(new THREE.BoxGeometry(.016, .012, .012).translate(x0 + dep * .5 + .02, 1.39, ph - .018), {ao: false}));
+      }
+    }
+    for (const [x, dir] of [[x0, 1], [x1, -1]]) add(new THREE.PlaneGeometry(2 * S.R + .4, F.top + .3).rotateY(dir * Math.PI / 2).translate(x, (F.top + .3) / 2, 0), mats.bulk, {cast: false});
+    // the return-air grille along the foot of each sidewall, where no monument stands
+    const grille = [], zg = sec.wz(.12) - .008;
+    for (const σ of [1, -1]) for (const [a, b] of minus(plain, blocks.map(B => [B.x0 - .02, B.x1 + .02]))) if (b - a > .2) grille.push(new THREE.BoxGeometry(b - a, .055, .012).translate((a + b) / 2, .12, σ * zg));
+    if (grille.length) add(merge(grille), mats.grille, {cast: false});
+    // curtains between the classes: a rail across each aisle at the divider, the curtain gathered against the monument
+    const kinds = x => { const s = seats.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a); return s.cabin; };
+    for (const B of blocks) {
+      if (B.end || B.filler || B.face < 0) continue;
+      const before = seats.filter(s => s.x < B.x0).at(-1), after = seats.find(s => s.x > B.x1);
+      if (!before || !after || before.cabin === after.cabin) continue;
+      const sp = spansOf(B), cy = Math.min(F.top - .12, 2.02), xc = B.x1 + .03;
+      const gaps = narrow ? [[sp.R[1], sp.L[0]]] : [[sp.C[1], sp.L[0]], [sp.R[1], sp.C[0]]];
+      for (const [za, zb] of gaps) {
+        (kit.metal ||= []).push(part(new THREE.BoxGeometry(.025, .02, zb - za).translate(xc, cy, (za + zb) / 2), {ao: false}));
+        for (let f = 0; f < 5; f++) (kit.curtain ||= []).push(part(new THREE.CylinderGeometry(.026, .03, cy - .32, 8).translate(xc + (f % 2) * .02, (cy + .32) / 2 - .01, zb - .04 - f * .035), {ao: 'soft'}));
       }
     }
     for (const k of ['door', 'dark', 'metal', 'red']) (kit[k] ||= []).push(...doorKit[k]);
-    for (const [k, m] of [['mon', mats.mon], ['seam', mats.seam], ['seat', mats.leather], ['door', mats.door], ['gal', mats.gal], ['back', mats.back], ['steel', mats.steel], ['dark', mats.dark], ['metal', mats.metal], ['red', mats.red], ['oven', mats.oven], ['deck', mats.deck]])
+    for (const [k, m] of [['mon', mats.mon], ['seam', mats.seam], ['seat', mats.leather], ['door', mats.door], ['gal', mats.gal], ['back', mats.back], ['steel', mats.steel], ['dark', mats.dark], ['metal', mats.metal], ['red', mats.red], ['oven', mats.oven], ['deck', mats.deck], ['wood', mats.wood], ['vinyl', mats.vinyl], ['well', mats.well], ['jump', mats.jump], ['bottle', mats.bottle], ['curtain', mats.curtain]])
       if (kit[k]?.length) { const mesh = add(merge(kit[k]), m); if (k === 'mon' || k === 'gal' || k === 'door' || k === 'deck') blockers.push(mesh); }
     for (const [k, m] of [['vacant', mats.vacant], ['sign', mats.sign], ['light', mats.light], ['lit', mats.vacant]])
       if (kit[k]?.length) add(merge(kit[k]), m, {cast: false, receive: false});
-    // ceiling exit signs over each door, and a hard floor where the crew work
+    // ceiling exit signs over each door
     const signs = [];
     for (const B of bays) for (const dir of [1, -1]) signs.push(part(new THREE.PlaneGeometry(.26, .095).rotateY(dir * Math.PI / 2).translate(B.d + dir * .021, Math.min(F.top - .14, 2.06), 0), {ao: false}));
     if (signs.length) add(merge(bays.map(B => part(rbox(.04, .11, .3, .01, QS).translate(B.d, Math.min(F.top - .14, 2.06), 0), {ao: false}))), mats.dark, {cast: false});
     signs.push(...doorKit.exit);
     if (signs.length) add(merge(signs), mats.exit, {cast: false, receive: false});
-    const hard = [[x0, fi >= 0 ? bays.find(B => B.i === fi)?.b ?? fx + .5 : fx + .5], [ri >= 0 ? bays.find(B => B.i === ri)?.a ?? rx - .5 : rx - .5, x1]];
-    add(merge(hard.map(([a, b]) => new THREE.PlaneGeometry(b - a, fw).rotateX(-Math.PI / 2).translate((a + b) / 2, .002, 0))), mats.vinyl, {cast: false}).receiveShadow = true;
+
+    // ----- floor: carpet in the cabin, a hard floor at the doors and galleys, the stairwell open on the upper deck -----
+    const fw = 2 * sec.wz(0) + .2;
+    const rect = (xa, xb, za, zb, y) => {
+      const g = new THREE.PlaneGeometry(xb - xa, zb - za).rotateX(-Math.PI / 2).translate((xa + xb) / 2, y, (za + zb) / 2), q = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < q.count; i++) uv.setXY(i, q.getX(i) / 1.6, q.getZ(i) / 1.6);
+      return g;
+    };
+    const cut = (xa, xb, y) => {
+      const out = [], H0 = holes.filter(([a, b]) => b > xa && a < xb);
+      if (!H0.length) return [rect(xa, xb, -fw / 2, fw / 2, y)];
+      const [ha, hb, za, zb] = H0[0];
+      if (ha > xa) out.push(rect(xa, ha, -fw / 2, fw / 2, y));
+      if (hb < xb) out.push(rect(hb, xb, -fw / 2, fw / 2, y));
+      out.push(rect(Math.max(xa, ha), Math.min(xb, hb), -fw / 2, za, y), rect(Math.max(xa, ha), Math.min(xb, hb), zb, fw / 2, y));
+      return out;
+    };
+    TX.carpet.repeat.set(1, 1);
+    add(merge(cut(x0, x1, 0)), mats.floor, {cast: false}).receiveShadow = true;
+    const hardFloor = [[x0, (bays.find(B => B.i === 0) || {b: fb.x1}).b], [(bays.find(B => B.i === lastDoor.i) || {a: rb.x0}).a, x1],
+      ...bays.map(B => [Math.min(B.a, B.way[0]) - .05, Math.max(B.b, B.way[1]) + .05]),
+      ...blocks.filter(B => B.items.some(([k]) => k === 'galley' || k === 'bar')).map(B => [B.x0, B.x1])].sort((u, v) => u[0] - v[0]);
+    const merged = [];
+    for (const [u, v] of hardFloor) { const m = merged.at(-1); if (m && u <= m[1] + .05) m[1] = Math.max(m[1], v); else merged.push([u, v]); }
+    const vin = merged.flatMap(([u, v]) => cut(Math.max(x0, u), Math.min(x1, v), .002));
+    if (vin.length) add(merge(vin), mats.vinyl, {cast: false}).receiveShadow = true;
 
     for(const {o,zs,gz,w,P,ng,nRows,rowXs,podded} of sections){
       // ----- seats -----
@@ -982,8 +1076,9 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     mats.wall.emissive.copy(mood.wash).multiplyScalar(mood.washI); mats.ceil.emissive.copy(mood.cove).multiplyScalar(mood.ceilI);
     hemi.color.copy(mood.sky); hemi.groundColor.copy(mood.ground); hemi.intensity = mood.hemi;
     down.color.copy(mood.sky); down.intensity = mood.down; bounce.color.copy(mood.ground); bounce.intensity = .06 + .5 * mood.down;
+    mats.panel.emissive.copy(mood.wash).multiplyScalar(.22 + .3 * mood.washI); mats.bin.emissive.copy(mood.wash).multiplyScalar(.04 + .08 * mood.washI);
     renderer.toneMappingExposure = mood.exp; scene.environmentIntensity = mood.env; scene.fog.color.copy(mood.fog);
-    mats.path.opacity = mood.path; mats.lit.opacity = mood.read; mats.glow.opacity = .6 * mood.read;
+    mats.lit.opacity = mood.read; mats.glow.opacity = .6 * mood.read;
     mats.screen.emissiveIntensity = mood.screen;
   }
   function stepMood() {
@@ -1064,7 +1159,9 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     cfg.position=Math.max(0,Math.min(cfg.stops.length-1,(cfg.position??0)+step));
     const stop=cfg.stops[cfg.position],{x,aisleZ}=stop;
     const az=cfg.side==='left'?Math.max(...aisleZ):Math.min(...aisleZ);
-    const to=V(stop.cross?x:x+.18,1.56,az);
+    // in a door area, stand at its far side so the monuments ahead are in view
+    const way=stop.way, sx=way&&step<0?Math.min(way[1]-.12,x+.4):way&&step>0?Math.max(way[0]+.12,x-.4):stop.cross?x:x+.18;
+    const to=V(sx,1.56,az);
     const end=face?face*Math.PI/2:step?Math.sign(-step)*Math.PI/2:yaw;
     const fromYaw=end-Math.atan2(Math.sin(end-yaw),Math.cos(end-yaw));
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){

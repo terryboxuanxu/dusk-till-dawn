@@ -1,18 +1,19 @@
 // Day 05 · Senses: Sight — choose a seat, then look out of its window.
 // Aircraft and cabin layouts are generic, typical configurations: no free source says
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
-import {sectionPlan} from './window-plan.js?v=2';
+import {sectionPlan} from './window-plan.js?v=3';
 import {sunVector, clockParts} from './solar.js';
-import {tripState} from './journey.js?v=1';
+import {tripState} from './journey.js?v=2';
 import {AIRLINES, CITY} from './airlines.js?v=5';
-import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=6';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=12';
+import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=7';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=13';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
-import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=1';
-import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=3';
+import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=2';
+import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=4';
+import {deckPlan, monumentsBetween} from './lopa.js?v=1';
 export {AIRCRAFT, suggestType, cityViews};
 // ---------- sun & moon in the aircraft's frame ----------
 function frame(lon, lat) {
@@ -595,7 +596,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     if(key===built)return;
     const sections=Object.entries(t.cabins).filter(([id])=>upper(id)===visitingUpper)
       .map(([id,c])=>({body:t.body,cabin:id,rows:c.rows,letters:seatsOf(c.layout),stations:placement(type,id)}));
-    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),doors:doorStations(type,visitingUpper),upper:visitingUpper,sections,body:t.body,cabin:code,
+    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),doors:doorStations(type,visitingUpper),plan:deckPlan(type,visitingUpper),upper:visitingUpper,sections,body:t.body,cabin:code,
       seat:airline?AIRLINES[airline].seat:'#2e3a52',side});
     built=key;
     cab3d.focus(code===cabin?chosen.row:t.cabins[code].rows[0],side,false);
@@ -670,6 +671,15 @@ export function seatPage(root, {fmtDur, onClose}) {
     if (side) { const s = document.createElement('p'); s.className = 'sp-sunside ' + side; s.textContent = (first ? (first.kind === 'sunrise' ? '☀︎ Sunrise' : '☾ Sunset') : '☀︎ Sun') + ' on the ' + side; map.append(s); }
     if (c.note) { const s = document.createElement('p'); s.className = 'sp-deck'; s.textContent = c.note; map.append(s); }
     const positions=placement(type,cabin);
+    // galleys, lavatories, bars, stairs and doors between the rows, from the same cabin layout as the 3D cabin
+    const NAMES={lav:'Lavatories',galley:'Galley',bar:'Bar',stairs:'Stairs',closet:'Closets'};
+    const marks=new Map(monumentsBetween(type,cabin).map(m=>[m.after,m]));
+    const mark=m=>{
+      const d=document.createElement('div');d.className='sp-mon';d.setAttribute('aria-hidden','true');
+      d.textContent=[...(m.door?['Door']:[]),...m.kinds.filter(k=>k!=='closet').map(k=>NAMES[k])].join(' · ')||'Closets';
+      return d;
+    };
+    if(marks.has(c.rows[0]-1))map.append(mark(marks.get(c.rows[0]-1)));
     for (let r = c.rows[0]; r <= c.rows[1]; r++) {
       const row = document.createElement('div'); row.className = 'sp-seatrow'; row.setAttribute('role', 'row');
       const wing = r >= t.wing[0] && r <= t.wing[1];
@@ -711,8 +721,9 @@ export function seatPage(root, {fmtDur, onClose}) {
       row.style.setProperty('--align',Math.max(.18,pos.align));
       row.style.setProperty('--off',Math.round(pos.delta*30)+'px');
       const prev=positions[r-c.rows[0]-1];
-      if(prev&&pos.x-prev.x>pos.pitch+.05)row.style.marginTop=Math.min(55,Math.round((pos.x-prev.x-pos.pitch)*32))+'px';
+      if(prev&&pos.x-prev.x>pos.pitch+.05&&!marks.has(r-1))row.style.marginTop=Math.min(55,Math.round((pos.x-prev.x-pos.pitch)*32))+'px';
       map.append(row);
+      if(marks.has(r)&&r<c.rows[1])map.append(mark(marks.get(r)));
     }
     const sel = map.querySelector('[aria-selected=true]');
     if (sel) { map.style.scrollBehavior = 'auto'; map.scrollTop = Math.max(0, sel.offsetTop - map.clientHeight / 2); map.style.scrollBehavior = ''; }

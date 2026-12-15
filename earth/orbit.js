@@ -1,5 +1,5 @@
 // Orthographic atlas. All routes use the same camera, sphere and overlay.
-import {airports,makeTrip} from './journey.js?v=1';
+import {airports,makeTrip} from './journey.js?v=2';
 const rad=Math.PI/180,{sin,cos,sqrt,abs,max,min,atan2,asin,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(b,v));
 const vertex=`attribute vec2 xy;varying vec2 pos;

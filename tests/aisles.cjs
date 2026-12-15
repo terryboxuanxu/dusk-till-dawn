@@ -30,7 +30,9 @@ let server=http.createServer((req,res)=>{
    await floor();await page.waitForTimeout(570)
    console.log('Floor tap',width,await hint.innerText())
    assert.match(await hint.innerText(),/Row 20/)
-   await floor()
+   // the galley behind door 2 stands between row 20 and the door area, where the aisles connect
+   for(let i=0;i<3&&!/Door 2/.test(await hint.innerText());i++){await floor();await page.waitForTimeout(570)}
+   assert.match(await hint.innerText(),/Door 2/)
    await cross.waitFor({timeout:3000})
    await page.waitForTimeout(500)
    assert.match(await cross.innerText(),/Right aisle/)
@@ -45,8 +47,7 @@ let server=http.createServer((req,res)=>{
    await page.keyboard.press('d')
    await page.waitForTimeout(840)
    assert.match(await hint.innerText(),/Right aisle/)
-   for(let i=0;i<4;i++)await page.keyboard.press('w')
-   await page.waitForTimeout(560)
+   for(let i=0;i<5&&!/Business/.test(await hint.innerText());i++){await page.keyboard.press('w');await page.waitForTimeout(560)}
    console.log('Across',width,await hint.innerText())
    assert.match(await hint.innerText(),/Business.*Row 8/)
    assert.ok(!await cross.isVisible())

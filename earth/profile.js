@@ -170,6 +170,8 @@ function emblem(name, c, x, y, s, c2) {
 
 let serial=0;
 export function pitchFor(k){return TYPES[k].win.p}
+// The wing root: leading edge station and chord (m), for which rows look out over the wing.
+export function wingRoot(k){const w=TYPES[k].wing;return {x:w.x,cr:w.cr}}
 // Passenger door stations (m from the nose) on the main deck, or the upper deck of the A380, and the door width.
 export function doorStations(k,upper=false){const t=TYPES[k];return {list:[...((upper&&t.upper)||t.doors)],width:t.D<5?.86:1.07}}
 export function windowStations(k,cabin='Y') {

@@ -1,5 +1,6 @@
 import {CITY} from './airlines.js?v=5';
 import {measures} from './frames.js?v=3';
+// Row ranges fit the cabin layouts in lopa.js; the rows over the wing are worked out there from the seat positions.
 const RAD = Math.PI/180, R=6371, CRUISE=11;
 export const AIRCRAFT = {
   B738: {name: 'Boeing 737-800', short: '737-800', body: 'narrow', range: 5400, length: 39.5, span: 35.8, engines: 'CFM56-7B',
@@ -11,21 +12,21 @@ export const AIRCRAFT = {
   A21N: {name: 'Airbus A321neo', short: 'A321neo', body: 'narrow', range: 7400, length: 44.5, span: 35.8, engines: 'CFM LEAP-1A or PW1100G',
     cabins: {J: {rows: [1, 4], layout: '2-2'}, Y: {rows: [7, 36], layout: '3-3'}}, wing: [14, 21]},
   A330: {name: 'Airbus A330-300', short: 'A330-300', body: 'wide', range: 11750, length: 63.7, span: 60.3, engines: 'Trent 700 or CF6',
-    cabins: {J: {rows: [1, 7], layout: '1-2-1'}, Y: {rows: [15, 44], layout: '2-4-2'}}, wing: [22, 29]},
+    cabins: {J: {rows: [1, 7], layout: '1-2-1'}, Y: {rows: [15, 49], layout: '2-4-2'}}, wing: [22, 29]},
   B788: {name: 'Boeing 787-8', short: '787-8', body: 'wide', range: 13500, length: 56.7, span: 60.1, engines: 'GEnx-1B or Trent 1000',
     cabins: {J: {rows: [1, 6], layout: '1-2-1'}, Y: {rows: [15, 36], layout: '3-3-3'}}, wing: [18, 24]},
   B789: {name: 'Boeing 787-9', short: '787-9', body: 'wide', range: 14000, length: 62.8, span: 60.1, engines: 'GEnx-1B or Trent 1000',
-    cabins: {J: {rows: [1, 8], layout: '1-2-1'}, Y: {rows: [20, 44], layout: '3-3-3'}}, wing: [24, 31]},
+    cabins: {J: {rows: [1, 8], layout: '1-2-1'}, Y: {rows: [20, 47], layout: '3-3-3'}}, wing: [24, 31]},
   B78X: {name: 'Boeing 787-10', short: '787-10', body: 'wide', range: 11700, length: 68.3, span: 60.1, engines: 'GEnx-1B or Trent 1000',
     cabins: {J: {rows: [1, 9], layout: '1-2-1'}, Y: {rows: [20, 50], layout: '3-3-3'}}, wing: [26, 33]},
   A359: {name: 'Airbus A350-900', short: 'A350-900', body: 'wide', range: 15000, length: 66.8, span: 64.8, engines: 'Trent XWB-84',
-    cabins: {J: {rows: [1, 10], layout: '1-2-1'}, Y: {rows: [15, 44], layout: '3-3-3'}}, wing: [22, 30]},
+    cabins: {J: {rows: [1, 8], layout: '1-2-1'}, Y: {rows: [15, 47], layout: '3-3-3'}}, wing: [22, 30]},
   A35K: {name: 'Airbus A350-1000', short: 'A350-1000', body: 'wide', range: 16100, length: 73.8, span: 64.8, engines: 'Trent XWB-97',
-    cabins: {J: {rows: [1, 12], layout: '1-2-1'}, Y: {rows: [20, 52], layout: '3-3-3'}}, wing: [28, 36]},
+    cabins: {J: {rows: [1, 11], layout: '1-2-1'}, Y: {rows: [20, 57], layout: '3-3-3'}}, wing: [28, 36]},
   B77W: {name: 'Boeing 777-300ER', short: '777-300ER', body: 'wide', range: 13650, length: 73.9, span: 64.8, engines: 'GE90-115B',
-    cabins: {F: {rows: [1, 2], layout: '1-2-1'}, J: {rows: [5, 12], layout: '1-2-1'}, Y: {rows: [30, 56], layout: '3-4-3'}}, wing: [33, 41]},
+    cabins: {F: {rows: [1, 2], layout: '1-2-1'}, J: {rows: [5, 12], layout: '1-2-1'}, Y: {rows: [30, 54], layout: '3-4-3'}}, wing: [33, 41]},
   A388: {name: 'Airbus A380-800', short: 'A380', body: 'double', range: 14800, length: 72.7, span: 79.8, engines: 'Trent 900 or GP7200',
-    cabins: {F: {rows: [1, 3], layout: '1-2-1'}, J: {rows: [6, 17], layout: '1-2-1', note: 'Upper deck'}, Y: {rows: [40, 72], layout: '3-4-3'}}, wing: [52, 61]}
+    cabins: {F: {rows: [1, 3], layout: '1-2-1'}, J: {rows: [6, 21], layout: '1-2-1', note: 'Upper deck'}, Y: {rows: [40, 72], layout: '3-4-3'}}, wing: [52, 61]}
 };
 AIRCRAFT.A339={...AIRCRAFT.A330,name:'Airbus A330-900',short:'A330-900',engines:'Trent 7000'};
 for (const [k,dims] of Object.entries(measures)) Object.assign(AIRCRAFT[k],dims);

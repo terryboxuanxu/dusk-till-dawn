@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{
    return Math.sqrt(q/n-(s/n)**2)
   }
   for(const [route,seat,front,back] of [['JFK-LHR','0.AA.B789-Y-32A','Flight deck door','Door 4 · Aft galley'],['JFK-LAX','0.B6.A21N-Y-20A','Flight deck door','Door 4 · Aft galley'],
-    ['LAX-JFK','0.AA.B38M-Y-12A','Flight deck door','Door 2 · Aft galley'],['LHR-JFK','0.BA.A388-J-6A','Galley and lavatory','Upper deck door 2 · Aft galley']]){
+    ['LAX-JFK','0.AA.B38M-Y-12A','Flight deck door','Door 2 · Aft galley'],['LHR-JFK','0.BA.A388-J-6A','Forward stairs','Upper deck door 3 · Aft galley']]){
    await page.goto(base+'?debug=1&date=2027-01-10&flight='+route+'&seat='+seat+'&view=cabin')
    await page.waitForSelector('.sp-cabin3d[data-triangles]')
    for(const [step,name] of [[-1,front],[1,back]]){
