@@ -76,3 +76,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Connecting routes and price history
+
+The network is a filtered and compacted adaptation of [WhatFliesWhere flight routes](https://whatflieswhere.com/data/routes), 14 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The directional links describe possible routes. They have no operating dates, fares, transfer protection or availability.
+
+The [US DOT Consumer Airfare Report, Table 1a](https://data.transportation.gov/d/tfrh-tu9e) provides airport-pair averages for 2026 Q1. These are historical one-way USD market averages across itineraries, rounded to dollars. They are not connecting ticket quotes or a price for a particular cabin. Source query fields airport_1, airport_2, fare and passengers, year 2026 and quarter 1.
+
+The timetable sample uses [BTS Reporting Carrier On-Time Performance](https://www.transtats.bts.gov/ONTIME/) for Sep 15–16, 2026. We exclude cancellations and retain reporting airline, flight number, origin, destination, scheduled local departure and scheduled elapsed minutes. Rebuild with python earth/Scripts/network.py routes.csv fares.csv september.zip. These records describe past service only.
