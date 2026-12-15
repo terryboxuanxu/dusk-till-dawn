@@ -579,3 +579,31 @@ body.seat-open{overflow:hidden}body.seat-open #planner{visibility:hidden}
 @media(max-width:450px){.sp-junction{bottom:112px}}
 
 .sp-walk button{touch-action:none;user-select:none;-webkit-touch-callout:none}
+
+.layout-notes{margin:12px 0;color:#cbd6e9;font-size:13px;line-height:1.55}
+.layout-notes summary{cursor:pointer;min-height:34px}
+.layout-notes div{display:flex;gap:14px;flex-wrap:wrap}
+.layout-notes a{color:#a9d6ff}
+.sp-map .sp-mon{display:block;align-self:stretch;margin:8px auto;width:min(100%,360px);text-align:center;text-transform:none;letter-spacing:0}
+.sp-mon small{display:block;color:#abbcd0;white-space:pre;margin:6px 0;font-size:11px}
+.sp-mon .zone{display:grid;gap:7px;grid-template-columns:repeat(3,1fr);margin:4px 0}
+.zone span{border-radius:6px;background:#aac5eb12;border:1px solid #ffffff12;color:#b9c9de;font-size:11px;padding:6px 1px}
+.zone .galley,.zone .bar{background:#f7c38112;color:#eed7b7}
+.zone .lav,.zone .spa{background:#70bbd817;color:#a4d8ef}
+.sp-show-map{display:none}
+.sp-stage.looking :is(.sp-tabs,.sp-walk,.sp-hint,.sp-show-map){opacity:0;pointer-events:none}
+.sp-stage :is(.sp-tabs,.sp-walk,.sp-hint,.sp-show-map){transition:opacity .2s}
+@media(max-width:780px){
+ .seat-page[data-mode=cabin] .sp-tip{padding:7px 12px;margin:0;border:none;background:none}
+ .seat-page[data-mode=cabin] .sp-tip :is(.sp-look,.sp-tip-icon,.sp-tip-text span){display:none}
+ .seat-page[data-mode=cabin] .sp-tip-text b{font-size:13px}
+ .seat-page[data-mode=cabin] .sp-stage{height:calc(100svh - 146px - env(safe-area-inset-top));min-height:355px;border-radius:18px}
+ .sp-show-map:not([hidden]){display:block;position:absolute;right:10px;top:12px;padding:0 10px;font-size:12px;min-height:40px;border-radius:30px;background:#0e1622d9;z-index:6}
+ .seat-page[data-mode=cabin] .sp-tabs{left:10px;transform:none;top:12px}
+ .seat-page[data-mode=cabin] .sp-tabs .n{display:none}
+ .seat-page[data-mode=cabin] .sp-tabs button{min-height:36px;padding:0 9px;font-size:12px;color:white}
+ .sp-cabin{scroll-margin-top:95px}
+ .sp-head .sp-legs{max-width:100%;overflow-x:auto}
+ .sp-head .sp-legs button{white-space:nowrap}
+}
+@media(max-width:360px){.seat-page[data-mode=cabin] .sp-tabs button{padding:0 6px;font-size:11px}}

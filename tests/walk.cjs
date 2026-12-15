@@ -35,8 +35,9 @@ let server=http.createServer((req,res)=>{
       return Math.sqrt(q/n-(s/n)**2);
     }
     const initial=await sd(canvas)
-    assert.ok(initial>5,tag+' blank cabin')
+
     await p.screenshot({path:path.join(out,tag+'-cabin.jpg'),quality:91})
+    assert.ok(initial>5,tag+' blank cabin')
     const dir=token.includes('72K')?-1:1
     await p.locator('[data-step="'+dir+'"]').click()
     await p.waitForTimeout(440)

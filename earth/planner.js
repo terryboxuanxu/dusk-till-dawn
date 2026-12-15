@@ -4,11 +4,11 @@ import {airports,makeTrip} from './journey.js?v=2';
 import {addDays} from './solar.js';
 import {AIRCRAFT,CABIN} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
-import {profileSVG} from './profile.js?v=7';
+import {profileSVG} from './profile.js?v=8';
 import {sheets} from './sources.js?v=1';
-import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=4';
-import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=4';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=5';
+import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=5';
+import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=5';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=6';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
 root.innerHTML='<link rel="stylesheet" href="./planner.css?v=4"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
@@ -58,7 +58,7 @@ function render(){
     x=items.find(a=>a.start.time===s.time)||items[0];
     l=x.trip.legs[s.leg];
     o=choices(l,s.airline,s.type);
-    v=chooseSeat(l,o.model,s.cabin,s.side);
+    v=chooseSeat(l,o.model,s.cabin,s.side,o.k);
     const stat=punctual(l,o.k,+instantInfo(l,l.departure).slice(0,2));
     page=flight?detail(s,x,o,v,stat):results(s,items,choices(x.trip.legs[0]));
   }else page=search(s);
@@ -115,7 +115,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=37');
+      const {seatPage:factory}=await import('./seat.js?v=38');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
