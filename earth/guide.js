@@ -1,8 +1,8 @@
 // Route history and the window guide are shared by the itinerary and seat map.
 import {AIRLINES, operatorsFor} from './airlines.js?v=5';
 import {AIRCRAFT,suggestType,windowLetters,sideOf} from './layout.js?v=2';
-import {windowStations} from './profile.js?v=7';
-import {deckPlan,onUpper} from './lopa.js?v=1';
+import {windowStations} from './profile.js?v=8';
+import {deckPlan,onUpper} from './lopa.js?v=2';
 const cache=new Map();
 export async function historyFor(leg) {
   const prefix=leg.origin[0];
@@ -51,10 +51,10 @@ export function evidence(l,k,t) {
 const rows=new Map();
 // Each row's station along the cabin comes from the deck plan (lopa.js), then the gap to the closest window.
 // Typical layouts: this is never a claim about one aircraft's actual alignment.
-export function placement(type,cabin){
-  const key=type+cabin;
+export function placement(type,cabin,airline=null){
+  const key=[type,cabin,airline].join('/');
   if(rows.has(key))return rows.get(key);
-  const c=AIRCRAFT[type].cabins[cabin], w=windowStations(type,cabin), r=deckPlan(type,onUpper(type,cabin)).rows[cabin];
+  const c=AIRCRAFT[type].cabins[cabin], w=windowStations(type,onUpper(type,cabin,airline)?'J':cabin), r=deckPlan(type,onUpper(type,cabin,airline),airline).rows[cabin];
   const result=r.xs.map((x,i)=>{
     const near=w.reduce((p,q)=>Math.abs(p-x)<Math.abs(q-x)?p:q), distance=Math.abs(near-x);
     return {row:c.rows[0]+i,x,pitch:r.P,distance,delta:near-x,align:Math.max(0,1-distance/.55)};
@@ -77,21 +77,21 @@ export function outlook(l,side) {
     sunrise?1:event?.83:city?.58:shade?.44:.34;
   return {light,reason,city,event,shade};
 }
-export function scoreSeat(leg,type,cabin,row,letter) {
+export function scoreSeat(leg,type,cabin,row,letter,airline=null) {
   const t=AIRCRAFT[type], c=t.cabins[cabin], side=sideOf(letter,c.layout);
   const v=outlook(leg,side), wing=row>=t.wing[0]&&row<=t.wing[1];
-  const p=placement(type,cabin)[row-c.rows[0]];
+  const p=placement(type,cabin,airline)[row-c.rows[0]];
   const end=Math.min(row-c.rows[0],c.rows[1]-row);
   const score=Math.round(45*v.light+(wing?0:25)+20*p.align+10*Math.min(1,end/3));
   return {row,letter,side,score,wing,offset:Math.round(p.distance*100),...v};
 }
-export function chooseSeat(l,type,cabin,side=null){
+export function chooseSeat(l,type,cabin,side=null,airline=null){
   const c=AIRCRAFT[type].cabins[cabin];
   let best;
   for(const letter of windowLetters(c.layout)){
     if(side&&sideOf(letter,c.layout)!==side)continue;
     for(let row=c.rows[0];row<=c.rows[1];row++){
-      const x=scoreSeat(l,type,cabin,row,letter);
+      const x=scoreSeat(l,type,cabin,row,letter,airline);
       if(!best||x.score>best.score)best=x;
     }
   }

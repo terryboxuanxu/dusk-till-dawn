@@ -75,7 +75,7 @@ let server=http.createServer((req,res)=>{
  await img('route-results')
  console.log('Globe, drag, reset, clear, reload, reselect OK')
  await page.emulateMedia({reducedMotion:'reduce'})
- for(const [route,seat,dest,back] of [['JFK-LAX','0.B6.A21N-Y-7F','Business','Economy'],['JFK-LHR','0.AA.B789-Y-20A','Business','Economy'],['DXB-SYD','0.EK.B77W-Y-30A','First','Economy'],['DXB-SYD','0.EK.A388-Y-40A','First','Economy']]){
+ for(const [route,seat,dest,back] of [['JFK-LAX','0.B6.A21N-Y-7F','Business','Economy'],['JFK-LHR','0.AA.B789-Y-20A','Business','Economy'],['DXB-SYD','0.EK.B77W-Y-30A','First','Economy'],['DXB-SYD','0.EK.A388-Y-40A','Forward stairs','Economy']]){
    await page.goto(base+'?flight='+route+'&seat='+seat+'&view=cabin&debug=1')
    await page.waitForSelector('.sp-cabin3d[data-triangles]')
    assert.equal(new URL(page.url()).searchParams.get('seat'),seat)
@@ -119,7 +119,7 @@ let server=http.createServer((req,res)=>{
      continue
    }
    if(seat.includes('A388')){
-     await page.locator('button.sp-level').click();await page.keyboard.press('s')
+     await page.locator('button.sp-level').click();await walk(1,'First');await walk(1,'Business')
      assert.match(await page.locator('.sp-hint').innerText(),/Business/)
      await img('upper-deck')
    }

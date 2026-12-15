@@ -1,19 +1,20 @@
 // Day 05 · Senses: Sight — choose a seat, then look out of its window.
 // Aircraft and cabin layouts are generic, typical configurations: no free source says
 // which aircraft or airline flies a given flight, so both are suggestions the traveller can change.
-import {sectionPlan} from './window-plan.js?v=3';
+import {sectionPlan} from './window-plan.js?v=4';
 import {sunVector, clockParts} from './solar.js';
 import {tripState} from './journey.js?v=2';
 import {AIRLINES, CITY} from './airlines.js?v=5';
-import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=7';
-import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=13';
+import {profileSVG, pitchFor, windowStations, doorStations} from './profile.js?v=8';
+import {cabin3d, windowSpec, cabinMood} from './cabin3d.js?v=14';
 import {windowView, webglOK} from './view3d.js?v=6';
 
 const RAD = Math.PI / 180, R = 6371, CRUISE = 11;
 
 import {AIRCRAFT, CABIN, suggestType, seatsOf, windowLetters, sideOf, bearing, warp, altitude, hav, cityViews} from './layout.js?v=2';
-import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=4';
-import {deckPlan, monumentsBetween} from './lopa.js?v=1';
+import {chooseSeat, airlinesFor, fleetOptions, evidence, scoreSeat, placement} from './guide.js?v=5';
+import {layoutNotes} from './interiors.js?v=1';
+import {deckPlan, onUpper, monumentsBetween} from './lopa.js?v=2';
 export {AIRCRAFT, suggestType, cityViews};
 // ---------- sun & moon in the aircraft's frame ----------
 function frame(lon, lat) {
@@ -356,6 +357,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     <button type="button" class="primary sp-enter">Look inside the cabin</button>
     <canvas class="sp-cabin3d" tabindex="0" hidden aria-label="Cabin. Drag to look around; choose a window to look outside."></canvas>
     <p class="sp-hint" hidden>Drag to look around · Choose a window</p>
+    <button type="button" class="sp-show-map metal" hidden>Seat map</button>
     <div class="sp-walk" hidden>
       <div class="sp-junction"><button class="metal sp-level" hidden></button><button class="metal sp-cross" hidden></button></div>
       <button class="metal" data-step="-1" aria-label="Walk toward the front">↑ Front</button>
@@ -387,6 +389,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       <div class="sp-cityside"></div>
       <details class="sp-plan"></details>
       <div class="sp-compare"></div>
+      <details class="layout-notes"></details>
       <div class="sp-map" role="grid" aria-label="Seats. Only window seats can be chosen."></div>
     </section>
   </div>
@@ -456,8 +459,8 @@ export function seatPage(root, {fmtDur, onClose}) {
 
   // ---------- choices ----------
   let expanded=false, savedSeats=[];
-  function recommend() { return chooseSeat(leg(),type,cabin); }
-  const current=()=>scoreSeat(leg(),type,cabin,chosen.row,chosen.letter);
+  function recommend() { return chooseSeat(leg(),type,cabin,null,airline); }
+  const current=()=>scoreSeat(leg(),type,cabin,chosen.row,chosen.letter,airline);
   function bestSide(){return leg().light.events.find(e=>e.visible)?.side||leg().light.daySide}
   function pickLeg(i) {
     legIx=i; carriers=airlinesFor(leg());
@@ -476,7 +479,7 @@ export function seatPage(root, {fmtDur, onClose}) {
   // ---------- stage ----------
   let canRender;
   const support3d=()=>canRender??=webglOK();
-  const upper=code=>AIRCRAFT[type].cabins[code].note==='Upper deck';
+  const upper=code=>onUpper(type,code,airline);
   const deckButton=$('.sp-level'),hint=$('.sp-hint');
   const crossButton=$('.sp-cross');
   function offerCross(side){
@@ -500,15 +503,33 @@ export function seatPage(root, {fmtDur, onClose}) {
     }else{
       const pos=cab3d.walk(step);
       if(!pos)return;
+      if(type==='A388'&&pos.label==='Forward stairs'){
+        deckButton.textContent=visitingUpper?'↓ Downstairs':'↑ Upstairs';
+      }else deckButton.textContent=visitingUpper?'Main deck':'Upper deck';
       offerCross(pos.cross&&pos.side);
       const label=pos.label&&!pos.row?pos.label:pos.row?CABIN[pos.cabin]+' · Row '+pos.row:pos.from===pos.to?CABIN[pos.from]+' · Aisle':'Passage to '+CABIN[step<0?pos.from:pos.to];
       hint.textContent=label+(pos.atFront?' · Front of deck':pos.atBack?' · Back of deck':' · Tap the aisle to walk');
     }
   }
+  const seatMapButton=$('.sp-show-map');
+  seatMapButton.onclick=()=>$('.sp-cabin').scrollIntoView({block:'start',behavior:'instant'});
+  const stage=$('.sp-stage');
+  const restoreTools=()=>stage.classList.remove('looking');
+  $('.sp-cabin3d').addEventListener('pointerdown',()=>stage.classList.add('looking'));
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,restoreTools);
   deckButton.onclick=()=>{
-    const code=visitingUpper?'Y':'J';
-    offerCross();buildCabin(code);
-    hint.textContent=(visitingUpper?'Upper deck':'Main deck')+' · '+CABIN[code]+' · Choose a window';
+    stopWalk();offerCross();
+    if(visitingUpper){
+      hint.textContent='Descending to main deck';
+      cab3d.stairsView(false,()=>{
+        buildCabin('Y');cab3d.landing();
+        hint.textContent='Main deck · Forward stairs';
+      });
+    }else{
+      buildCabin('J');
+      hint.textContent='Climbing to upper deck';
+      cab3d.stairsView(true,()=>{hint.textContent='Upper deck · Forward stairs'});
+    }
   };
   // One tap advances a row. Holding a direction keeps the camera moving.
   let repeat,lastKey=0;
@@ -542,7 +563,7 @@ export function seatPage(root, {fmtDur, onClose}) {
     }
   });
   function setMode(m) {
-    stopWalk();offerCross();
+    stopWalk();offerCross();restoreTools();seatMapButton.hidden=m!=='cabin';
     $('.sp-walk').hidden=m!=='cabin'||!support3d();
     $('.sp-hint').textContent='Drag to look around · Choose a window';
     mode = m;
@@ -595,8 +616,8 @@ export function seatPage(root, {fmtDur, onClose}) {
     const key=[type,visitingUpper,airline].join('/');
     if(key===built)return;
     const sections=Object.entries(t.cabins).filter(([id])=>upper(id)===visitingUpper)
-      .map(([id,c])=>({body:t.body,cabin:id,rows:c.rows,letters:seatsOf(c.layout),stations:placement(type,id)}));
-    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,code),doors:doorStations(type,visitingUpper),plan:deckPlan(type,visitingUpper),upper:visitingUpper,sections,body:t.body,cabin:code,
+      .map(([id,c])=>({body:t.body,cabin:id,rows:c.rows,letters:seatsOf(c.layout),stations:placement(type,id,airline)}));
+    cab3d.build({type,pitchW:pitchFor(type),windows:windowStations(type,visitingUpper?'J':code),doors:doorStations(type,visitingUpper),plan:deckPlan(type,visitingUpper,airline),upper:visitingUpper,sections,body:t.body,cabin:code,
       seat:airline?AIRLINES[airline].seat:'#2e3a52',side});
     built=key;
     cab3d.focus(code===cabin?chosen.row:t.cabins[code].rows[0],side,false);
@@ -661,6 +682,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       cabs.append(b);
     }
     const c = t.cabins[cabin], groups = seatsOf(c.layout), side = bestSide(), [lw, rw] = windowLetters(c.layout);
+    $('.layout-notes').innerHTML=layoutNotes(type,airline);
     const map = $('.sp-map'); map.replaceChildren(); map.dataset.cabin = cabin;
     const head = document.createElement('div'); head.className = 'sp-seatrow sp-colhead';
     head.innerHTML = '<span class="sp-rn"></span>' + groups.map(g => '<span class="sp-group">' + [...g].map(l => `<span class="sp-col">${l}</span>`).join('') + '</span>').join('<span class="sp-aisle"></span>') + '<span class="sp-rn"></span>';
@@ -669,14 +691,25 @@ export function seatPage(root, {fmtDur, onClose}) {
     for (const v of cities) { const s = document.createElement('p'); s.className = 'sp-sunside city ' + v.side; s.textContent = (v.kind === 'takeoff' ? '▲ Takeoff · ' : '▼ Landing · ') + cityName(v.code) + ' on the ' + v.side; cs.append(s); }
     const first=leg().light.events.find(e=>e.visible);
     if (side) { const s = document.createElement('p'); s.className = 'sp-sunside ' + side; s.textContent = (first ? (first.kind === 'sunrise' ? '☀︎ Sunrise' : '☾ Sunset') : '☀︎ Sun') + ' on the ' + side; map.append(s); }
-    if (c.note) { const s = document.createElement('p'); s.className = 'sp-deck'; s.textContent = c.note; map.append(s); }
-    const positions=placement(type,cabin);
+    if (upper(cabin)) { const s = document.createElement('p'); s.className = 'sp-deck'; s.textContent = 'Upper deck'; map.append(s); }
+    const positions=placement(type,cabin,airline);
     // galleys, lavatories, bars, stairs and doors between the rows, from the same cabin layout as the 3D cabin
-    const NAMES={lav:'Lavatories',galley:'Galley',bar:'Bar',stairs:'Stairs',closet:'Closets'};
-    const marks=new Map(monumentsBetween(type,cabin).map(m=>[m.after,m]));
+    const NAMES={spa:'Shower Spa',lav:'Lavatory',galley:'Galley',bar:'Bar',stairs:'Stairs',closet:'Closets'};
+    const marks=new Map(monumentsBetween(type,cabin,airline).map(m=>[m.after,m]));
     const mark=m=>{
-      const d=document.createElement('div');d.className='sp-mon';d.setAttribute('aria-hidden','true');
-      d.textContent=[...(m.door?['Door']:[]),...m.kinds.filter(k=>k!=='closet').map(k=>NAMES[k])].join(' · ')||'Closets';
+      const d=document.createElement('div');d.className='sp-mon';d.setAttribute('role','presentation');
+      if(m.door){const label=document.createElement('small');label.textContent='‹  Door                                      Door  ›';d.append(label)}
+      for(const zone of m.zones){
+        const band=document.createElement('div');band.className='zone';
+        for(const [k,pos,access,facing] of zone){
+          const box=document.createElement('span');box.className=k;
+          box.style.gridColumn=({L:'1',C:'2',R:'3',ALL:'1 / -1'})[pos];
+          box.textContent=(access==='accessible'?'♿ ':'')+NAMES[k];
+          if(facing)box.title='Estimated entrance from '+facing;
+          band.append(box);
+        }
+        d.append(band);
+      }
       return d;
     };
     if(marks.has(c.rows[0]-1))map.append(mark(marks.get(c.rows[0]-1)));
@@ -723,7 +756,7 @@ export function seatPage(root, {fmtDur, onClose}) {
       const prev=positions[r-c.rows[0]-1];
       if(prev&&pos.x-prev.x>pos.pitch+.05&&!marks.has(r-1))row.style.marginTop=Math.min(55,Math.round((pos.x-prev.x-pos.pitch)*32))+'px';
       map.append(row);
-      if(marks.has(r)&&r<c.rows[1])map.append(mark(marks.get(r)));
+      if(marks.has(r))map.append(mark(marks.get(r)));
     }
     const sel = map.querySelector('[aria-selected=true]');
     if (sel) { map.style.scrollBehavior = 'auto'; map.scrollTop = Math.max(0, sel.offsetTop - map.clientHeight / 2); map.style.scrollBehavior = ''; }

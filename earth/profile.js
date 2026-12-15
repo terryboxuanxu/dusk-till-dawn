@@ -177,7 +177,7 @@ export function doorStations(k,upper=false){const t=TYPES[k];return {list:[...((
 export function windowStations(k,cabin='Y') {
   const t=TYPES[k], a=[], upper=cabin==='J'&&t.upper;
   const doors=upper||t.doors;
-  for(let x=doors[0]+(upper?-4:1.25); x<=doors.at(-1)+(upper?4.5:-1); x+=t.win.p)
+  for(let x=doors[0]+(upper?-10:1.25); x<=doors.at(-1)+(upper?4.5:-1); x+=t.win.p)
     if(!doors.some(d=>Math.abs(d-x)<(t.D<5?.86:1.07)/2+.32)) a.push(r2(x));
   return a;
 }
@@ -216,7 +216,7 @@ export function profileSVG(k, code, name) {
   t.doors.forEach(x => doorAt(x, t.door));
   for (const x of t.doors) { const y = B(x / L, w.f)[1]; wins.push(`<rect x="${r2(x - w.w / 2)}" y="${r2(y - w.h / 2 - .08)}" width="${w.w}" height="${r2(w.h * .8)}" rx="${r2(w.w * .45)}" stroke="#7f8b95" stroke-width=".05"/>`); }
   for (const x of t.owe) { const y = B(x / L, w.f)[1]; doorsSVG.push(`<rect x="${r2(x - .3)}" y="${r2(y - .55)}" width=".6" height="1.0" rx=".12" fill="none" stroke="${line}" stroke-width=".04"/>`); }
-  if (t.upper) { row(w.f2, t.upper, t.upper[0] - 4, t.upper.at(-1) + 4.5); t.upper.forEach(x => doorAt(x, t.door2)); }
+  if (t.upper) { row(w.f2, t.upper, t.upper[0] - 10, t.upper.at(-1) + 4.5); t.upper.forEach(x => doorAt(x, t.door2)); }
   const cockpit = glazing(t,G.top,id);
   const metal = surface(t,id,ground,G.top,G.bot);
   // panel seams and titles

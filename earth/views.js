@@ -2,9 +2,9 @@ import {I,scenes} from './art.js?v=2';
 import {airports} from './journey.js?v=2';
 import {AIRCRAFT,CABIN,windowLetters,seatsOf} from './layout.js?v=2';
 import {AIRLINES} from './airlines.js?v=5';
-import {dateText,ticketURL,instantInfo} from './simulate.js?v=4';
-import {chooseSeat,evidence} from './guide.js?v=4';
-import {profileSVG} from './profile.js?v=7';
+import {dateText,ticketURL,instantInfo} from './simulate.js?v=5';
+import {chooseSeat,evidence} from './guide.js?v=5';
+import {profileSVG} from './profile.js?v=8';
 export const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export const cap=x=>x[0].toUpperCase()+x.slice(1);
 export const city=k=>esc(airports[k][0].split(/[,(/]/)[0].trim());
@@ -82,7 +82,7 @@ function mini(c,v){
   return `<button data-a="aircraft" class="map" aria-label="Seat map for row ${v.row}"><small>↑ Front</small>${Array.from({length:n},(_,i)=>`<span class="seatrow">${Array.from(letters,k=>`<i class="${first+i===v.row?(v.letter===k?'hit':ends.includes(k)?'alt':''):''}"></i>`).join('')}</span>`).join('')}<small>${ends.join('　　　 　　 ')}</small></button>`;
 }
 export function detail(s,x,o,v,stat){
-  const l=x.trip.legs[s.leg], info=l.light,other=chooseSeat(l,o.model,s.cabin,v.side==='left'?'right':'left');
+  const l=x.trip.legs[s.leg], info=l.light,other=chooseSeat(l,o.model,s.cabin,v.side==='left'?'right':'left',o.k);
   const moments=[...info.events.map(e=>[e.mid,e.kind==='sunrise'?'sun':'set',cap(e.kind)+' · '+e.direction+(e.visible?'':' · limited view')]),...info.cities.map(c=>[c.time,'city',city(c.code)+' · '+c.side+' at '+c.kind])].sort((a,b)=>a[0]-b[0]);
   return `<button class="back" data-a="results">${I('back')} Departure times</button>
     <div class="between routehead"><div><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${s.codes.join(' → ')} · Simulation</p></div><div class="right">${times(x)}<p class="fine">${fmtDur(x.trip.minutes)} est. · ${Math.round(x.trip.km).toLocaleString('en-US')} km</p></div></div>

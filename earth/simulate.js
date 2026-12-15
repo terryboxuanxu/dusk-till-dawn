@@ -1,7 +1,7 @@
 import {airports,makeTrip,sunSamples,windowSeat} from './journey.js?v=2';
 import {dateKey,zonedTime,clockParts} from './solar.js';
 import {cityViews, AIRCRAFT} from './layout.js?v=2';
-import {airlinesFor, fleetOptions, punctual, chooseSeat} from './guide.js?v=4';
+import {airlinesFor, fleetOptions, punctual, chooseSeat} from './guide.js?v=5';
 export const today=c=>dateKey(new Date(),airports[c][3]);
 export const dateText=(key,long=false)=>new Date(key+'T12:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:long?undefined:'short',month:long?'long':'short',day:'numeric',year:'numeric'});
 export const validDate=k=>/^20\d\d-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k))&&new Date(k).toISOString().startsWith(k);
@@ -25,7 +25,7 @@ export function simulate(s,time,history=[]){
     l.light={...windowSeat(trip,air.filter(x=>x.leg===i)),cities:cities.filter(c=>c.time>=l.departure&&c.time<=l.arrival)};
   });
   const l=trip.legs[0], carrier=airlinesFor(l)[0],type=fleetOptions(l,carrier)[0];
-  const first=chooseSeat(l,type,s.cabin);
+  const first=chooseSeat(l,type,s.cabin,null,carrier);
   const start=clockParts(new Date(trip.departure),trip.o[3]),end=clockParts(new Date(trip.arrival),trip.d[3]);
   const day=Math.round((Date.parse(dateKey(new Date(trip.arrival),trip.d[3]))-Date.parse(s.date))/86400000);
   const otp=trip.legs.length===1?punctual(l,carrier,+time.slice(0,2)):null;

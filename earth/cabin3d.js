@@ -717,7 +717,7 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     };
     // no stepping sideways past a centre monument
     for (const st of stops) if (st.cross && blocks.some(B => st.x > B.x0 - .3 && st.x < B.x1 + .3 && has(B, 'C', 'ALL'))) st.cross = false;
-    const NAMES = {lav: 'lavatories', galley: 'galley', bar: 'bar', stairs: 'stairs', closet: 'closets'};
+    const NAMES = {spa:'shower spa',lav: 'lavatories', galley: 'galley', bar: 'bar', stairs: 'stairs', closet: 'closets'};
     const what = i => { const w = [...new Set(blocks.filter(B => B.door === i && !B.end).flatMap(B => B.items.map(([k]) => NAMES[k])))].join(' and '); return w ? ' · ' + w[0].toUpperCase() + w.slice(1) : ''; };
     for (const B of bays) {
       if (B.d < first.x || B.d > last.x) continue;
@@ -735,6 +735,10 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       stops.unshift({x: fb.x1 - .12, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Flight deck door'});
     } else stops.unshift({x: fb.x1 + .35, aisleZ: [0], cross: false, deck: true, from: first.cabin, to: first.cabin, label: 'Forward stairs'});
     stops.push(end(last, Math.max(last.x + .3, Math.min(lastDoor.d, rb.x0 - .95)), doorName(lastDoor.i) + ' · Aft galley'));
+    if(o.type==='A388'&&!o.upper){
+      const stair=blocks.find(b=>b.items.some(([k])=>k==='stairs'));
+      if(stair)insertStop(stair.x1+.36,{label:'Forward stairs',cross:true});
+    }
     cfg={...o,x0,x1,stops};
     if (debugStats) { canvas.__stops = stops.map(st => [+st.x.toFixed(2), st.row ?? st.label ?? "", st.cross ? 1 : 0]); canvas.__look = (dy, p) => { yaw += dy * Math.PI / 180; pitch = p; dirty = true; }; canvas.__walkTo = (i, face, side) => { if (side) cfg.side = side; cfg.position = i; anim = null; const r = walk(0, face); anim = null; base.copy(V(stops[i].cross ? stops[i].x : stops[i].x + .18, 1.56, cfg.side === 'left' ? Math.max(...stops[i].aisleZ) : Math.min(...stops[i].aisleZ))); yaw = face * Math.PI / 2; dirty = true; return r; }; }
 
@@ -878,22 +882,33 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
       const sp = spansOf(B), dep = B.x1 - B.x0, fx = B.face > 0 ? B.x1 : B.x0, sg = B.face, jump = !B.filler;
       const at = (z, d0 = 0) => B.face > 0 ? T(fx - d0, 0, z) : T(fx + d0, 0, z).multiply(flip);
       const used = new Set();
-      for (const [k, lat] of B.items) {
+      for (const [k, lat, access, facing] of B.items) {
         const [za, zb] = sp[lat] || sp.C, w = zb - za, zc = (za + zb) / 2; used.add(lat === 'ALL' ? 'C' : lat);
         if (w < .3) continue;
+        if(k==='spa'){
+          put(lavatory(w,dep,H),at(zc));
+          for(const sign of [-1,1]){
+            (kit.wood ||= []).push(pm(rbox(.045,1.92,.105,.014,QS)).applyMatrix4(at(zc+sign*(w/2-.09))).translate(0,.98,0));
+          }
+          continue;
+        }
         if (k === 'lav') {
           const ld = Math.min(dep, lavD);
           if (lat === 'C' || lat === 'ALL') {
-            if (w >= 1.75) put(lavPair(w, ld, H), at(zc));
+            if (w >= 1.75 && access!=='accessible') put(lavPair(w, ld, H), at(zc));
             else {
               const lw = Math.min(w, 1.5); put(lavatory(lw, ld, H), at(zc));
               if (w - lw > .15) for (const sd of [-1, 1]) put(closet((w - lw) / 2, ld, H, false, true), at(zc + sd * (lw + (w - lw) / 2) / 2));
             }
           } else {
             // a side lavatory takes the inboard end, its door by the aisle; a closet (with a crew seat) fills to the wall
-            const lw = Math.min(w, lavMax), dir = lat === 'L' ? 1 : -1, inner = lat === 'L' ? za : zb, zl = inner + dir * lw / 2;
+            const lw = Math.min(w, access==='accessible'?1.33:lavMax), dir = lat === 'L' ? 1 : -1, inner = lat === 'L' ? za : zb, zl = inner + dir * lw / 2;
             const dzw = -dir * Math.max(0, lw / 2 - Math.min(.62, lw - .14) / 2 - .05);
-            put(lavatory(lw, ld, H, sg * dzw), at(zl));
+            if(facing==='aisle'){
+              // Rotate about the threshold, exchanging width and depth to stay in the same envelope.
+              const pos=T(fx-sg*ld/2,0,inner).multiply(new THREE.Matrix4().makeRotationY(dir*Math.PI/2));
+              put(lavatory(ld,lw,H),pos);
+            }else put(lavatory(lw,ld,H,sg*dzw),at(zl));
             const rest = w - lw; if (rest > .15) put(closet(rest, ld, H, jump && rest > .52, !jump), at(inner + dir * (lw + rest / 2)));
           }
           if (dep - ld > .15) put(closet(w, dep - ld, H, false, true), at(zc, ld));
@@ -923,10 +938,29 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     const grille = [], zg = sec.wz(.12) - .008;
     for (const σ of [1, -1]) for (const [a, b] of minus(plain, blocks.map(B => [B.x0 - .02, B.x1 + .02]))) if (b - a > .2) grille.push(new THREE.BoxGeometry(b - a, .055, .012).translate((a + b) / 2, .12, σ * zg));
     if (grille.length) add(merge(grille), mats.grille, {cast: false});
+    // A slim screen behind the last premium row. Leave both walking paths open.
+    for(let i=1;i<sections.length;i++){
+      const previous=sections[i-1],next=sections[i],x=previous.rowXs.at(-1)+.65;
+      if(x+.18>=next.rowXs[0]||blocks.some(b=>x>b.x0-.10&&x<b.x1+.1)||plan.doors.some(b=>x>b.a-.14&&x<b.b+.14))continue;
+      const lanes=previous.aisleZ.map((z,j)=>[Math.min(z,next.aisleZ[j])-.34,Math.max(z,next.aisleZ[j])+.34]).sort((a,b)=>a[0]-b[0]);
+      const spans=minus([[-Rw+.09,Rw-.09]],lanes);
+      for(const [a,b] of spans){
+        const w=b-a;
+        if(w<.12)continue;
+        const z=(a+b)/2,h=Math.abs(z)>.7?1.59:1.71;
+        (kit.mon ||= []).push(pm(rbox(.065,h,w,.028,QS).translate(x,h/2,z)));
+        (kit.wood ||= []).push(pm(rbox(.079,.051,w,.014,QS).translate(x,h-.11,z)));
+        for(const dir of [-1,1])for(let fold=0;fold<4;fold++){
+          const zz=z+dir*(w/2-.03-.032*fold);
+          (kit.curtain ||= []).push(pm(new THREE.CylinderGeometry(.025,.022,1.55,8).translate(x+.045+.009*(fold%2),.98,zz)));
+        }
+      }
+      for(const stop of stops)if(Math.abs(stop.x-x)<.4)stop.cross=false;
+    }
     // curtains between the classes: a rail across each aisle at the divider, the curtain gathered against the monument
     const kinds = x => { const s = seats.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a); return s.cabin; };
     for (const B of blocks) {
-      if (B.end || B.filler || B.face < 0) continue;
+      if (B.end || B.face < 0) continue;
       const before = seats.filter(s => s.x < B.x0).at(-1), after = seats.find(s => s.x > B.x1);
       if (!before || !after || before.cabin === after.cabin) continue;
       const sp = spansOf(B), cy = Math.min(F.top - .12, 2.02), xc = B.x1 + .03;
@@ -1130,7 +1164,8 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     applyShades(); applyView();
     cfg.focusX = x; aimSun();
     const az = side === 'left' ? Math.max(...aisleZ) : Math.min(...aisleZ);
-    const target = V(Math.min(cfg.x1-.4,x + (P > 1.2 ? .7 : .86)), 1.42, az);
+    const obstruction=Math.min(cfg.x1,...cfg.plan.blocks.filter(b=>b.x0>x).map(b=>b.x0));
+    const target=V(Math.min(obstruction-.21,x+(P>1.2?.7:.86)),1.46,az);
     smooth=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (smooth && base.lengthSq()) anim = {from: base.clone(), to: target, yaw0: yaw, yaw1: side === 'left' ? Math.PI - .35 : .35, t: 0};
     else { base.copy(target); yaw = side === 'left' ? Math.PI - .35 : .35; }
@@ -1153,9 +1188,23 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     dirty=true;
     return true;
   }
+  // Travel in the stairwell of the upper deck. The shell on the other
+  // level is mounted at the landing, keeping GPU memory to one deck.
+  function stairsView(up,after){
+    const start=cfg.plan.x0+.12,finish=cfg.plan.blocks[0].x1+.34;
+    const low=V(start,-1.08,0),high=V(finish,1.56,0);
+    const direction=up?-Math.PI/2:Math.PI/2;
+    pitch=up?.21:-.53;
+    cfg.position=0;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      base.copy(up?high:low);yaw=direction;pitch=-.1;anim=null;dirty=true;after?.();return;
+    }
+    anim={from:up?low:high,to:up?high:low,yaw0:direction,yaw1:direction,t:0,stairs:true,after};
+    dirty=true;
+  }
   function walk(step=0,face=0) {
     if (!cfg) return;
-    if(anim?.cross)return;
+    if(anim?.cross||anim?.stairs)return;
     cfg.position=Math.max(0,Math.min(cfg.stops.length-1,(cfg.position??0)+step));
     const stop=cfg.stops[cfg.position],{x,aisleZ}=stop;
     const az=cfg.side==='left'?Math.max(...aisleZ):Math.min(...aisleZ);
@@ -1199,7 +1248,7 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     if (p) { const h = hi[panes.indexOf(p.mesh)]; h.matrix.makeTranslation(p.x, 0, 0); h.visible = true; }
     canvas.style.cursor = p ? 'pointer' : 'grab'; onHover?.(p ? {side: p.side, x: p.x, row: p.row, cabin:p.cabin} : null); dirty = true;
   };
-  canvas.addEventListener('pointerdown', e => { if(anim?.cross)return;anim=null;drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { if(anim?.cross||anim?.stairs)return;anim=null;drag = {x: e.clientX, y: e.clientY, yaw, pitch}; moved = 0; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
@@ -1230,9 +1279,13 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     const dt=Math.min(64,now-previous);previous=now;
     raf = requestAnimationFrame(loop);
     if (anim) {
-      anim.t = Math.min(1, anim.t + dt/(anim.cross&&!anim.then?680:360)); const k = anim.t * anim.t * (3 - 2 * anim.t);
+      anim.t = Math.min(1, anim.t + dt/(anim.stairs?1650:anim.cross&&!anim.then?680:360)); const k = anim.t * anim.t * (3 - 2 * anim.t);
       base.lerpVectors(anim.from, anim.to, k); yaw = anim.yaw0 + (anim.yaw1 - anim.yaw0) * k; dirty = true;
-      if (anim.t >= 1) anim = anim.then||null;
+      if(anim.stairs){
+          base.y+=.018*Math.sin(k*Math.PI*26);
+          pitch=(anim.to.y>0?.21:-.53)*(1-k)-.1*k;
+        }
+        if (anim.t >= 1){const done=anim.after;anim=anim.then||null;done?.()}
     }
     if (stepMood()) dirty = true;
     if (!dirty) return;
@@ -1246,7 +1299,14 @@ export function cabin3d(canvas, {onWindow, onHover, onStep} = {}) {
     }
   }
   return {
-    build, focus, walk, crossAisle, setViewCanvas, setLight, resize,
+    build, focus, walk, stairsView, crossAisle,
+    landing(){
+      const i=cfg.stops.findIndex(st=>st.label==='Forward stairs');
+      if(i<0)return;
+      cfg.position=i;
+      base.copy(V(cfg.stops[i].x,1.56,Math.max(...cfg.stops[i].aisleZ)));
+      yaw=-Math.PI/2;pitch=-.1;anim=null;dirty=true;
+    }, setViewCanvas, setLight, resize,
 
     setWindow({shade, tint} = {}) { if (shade !== undefined) winState.shade = shade; if (tint !== undefined) winState.tint = tint; applyShades(); applyView(); },
     redraw() { if (viewTex) viewTex.needsUpdate = true; dirty = true; },

@@ -2,9 +2,10 @@
 // relative to the passenger doors. Seat rows, the seat map, window alignment and the 3D cabin all read this.
 // Typical layouts drawn from airlines' published seat maps (see `src`); not one airline's exact cabin.
 // Items: [kind, lateral]. Lateral: L (left wall to the left aisle), C (between the aisles), R, or ALL (wall to wall).
-// Every monument faces the door area it stands next to. The last door's aft block is the back of the deck.
+// Door access is resolved per fixture in interiors.js. The last door's aft block is the back of the deck.
+import {interior,profileId} from './interiors.js?v=1';
 import {AIRCRAFT} from './layout.js?v=2';
-import {doorStations, windowStations, wingRoot} from './profile.js?v=7';
+import {doorStations, windowStations, wingRoot} from './profile.js?v=8';
 
 const NARROW_FRONT = [['lav', 'L'], ['galley', 'R']];
 const WIDE_FRONT = [['lav', 'L'], ['galley', 'R']];
@@ -74,10 +75,15 @@ export const LOPA = {
     upper: {cabins: {J: {to: 2}}, front: [['stairs', 'C'], ['lav', 'L'], ['lav', 'R']], doors: [{aft: [['galley', 'C']]}, {fwd: [['lav', 'C']]}, {aft: [['galley', 'ALL']]}]}
   }
 };
-LOPA.A339 = LOPA.A330;
+LOPA.A339={
+  src:'A330-900 cabin study based on Airbus interior arrangements, Virgin Atlantic and Delta maps. Aisle access is estimated.',
+  doors:[{fwd:WIDE_FRONT},{fwd:[['lav','L'],['galley','C'],['closet','R']]},
+    {fwd:[['lav','L'],['lav','C'],['lav','R']]},{fwd:[['lav','L'],['lav','R']],aft:[['galley','ALL']]}],
+  cabins:{J:{to:1},Y:{from:1}}
+};
 
 // Depth of each kind of monument along the cabin (m), narrow and wide bodies.
-const DEPTH = {lav: [.95, 1.0], galley: [.9, 1.0], bar: [1.1, 1.1], closet: [.6, .6], stairs: [2.7, 2.7]};
+const DEPTH = {spa:[1.5,2.3],lav: [.95, 1.0], galley: [.9, 1.0], bar: [1.1, 1.1], closet: [.6, .6], stairs: [2.7, 2.7]};
 // Pitch: nominal, then the range it may take to fit the type's cabin.
 const PITCH = {F: [2.1, 1.8, 2.2], J: [1.6, 1.15, 1.6], R: [.97, .86, 1.0], Y: [.79, .74, .81], YA: [.76, .74, .79]};
 const front = P => Math.max(.78, P * .66 + .1), back = P => Math.max(.5, P * .36);
@@ -86,16 +92,16 @@ const depthOf = (items, narrow) => items?.length ? Math.max(...items.map(([k]) =
 // The monuments behind the flight deck and at the back of the deck are a little deeper.
 const endDepth = narrow => narrow ? 1 : 1.12;
 // The deck a cabin is on
-export const onUpper = (type, cabin) => AIRCRAFT[type].cabins[cabin]?.note === 'Upper deck';
+export const onUpper = (type, cabin, airline) => type==='A388'&&airline==='EK'&&cabin==='F'|| AIRCRAFT[type].cabins[cabin]?.note === 'Upper deck';
 
 export const plans = new Map();
 // The plan of one deck: monuments along the cabin, door areas, and the x of every seat row of every cabin on it.
-export function deckPlan(type, upper = false) {
-  const key = type + (upper ? 'U' : 'M');
+export function deckPlan(type, upper = false, airline=null) {
+  const key = profileId(type,airline) + (upper ? 'U' : 'M');
   if (plans.has(key)) return plans.get(key);
-  const t = AIRCRAFT[type], narrow = t.body === 'narrow', L = LOPA[type], deck = upper ? L.upper : L;
+  const t = AIRCRAFT[type], narrow = t.body === 'narrow', L = interior(LOPA[type],type,airline), deck = upper ? L.upper : L;
   const {list, width} = doorStations(type, upper), h = width / 2 + .16;
-  const ids = Object.keys(t.cabins).filter(id => onUpper(type, id) === upper).sort((a, b) => 'FJY'.indexOf(a) - 'FJY'.indexOf(b));
+  const ids = Object.keys(t.cabins).filter(id => onUpper(type, id, airline) === upper).sort((a, b) => 'FJY'.indexOf(a) - 'FJY'.indexOf(b));
   const spec = i => deck.doors[i] || {};
   // exit-only doors on narrow bodies keep a narrower way through
   const doors = list.map((d, i) => { const e = spec(i).exit, w = e ? .3 : h; return {d, i, a: d - w, b: d + w, exit: !!e}; });
@@ -107,7 +113,7 @@ export function deckPlan(type, upper = false) {
     blocks.push({x0, x1: doors[0].a, items: spec(0).fwd || NARROW_FRONT, face: 1, door: 0, end: 'front'});
   } else {
     const dep = DEPTH.stairs[1];
-    x0 = Math.min(...windowStations(type, ids[0])) - .6 - dep;
+    x0 = doorStations(type).list[0]+.7;
     blocks.push({x0, x1: x0 + dep, items: deck.front, face: 1, door: -1, end: 'front'});
   }
   doors.forEach((D, i) => {
@@ -135,7 +141,7 @@ export function deckPlan(type, upper = false) {
   const fwdEdge = i => blocks.find(b => b.door === i && b.face > 0 && !b.end)?.x0 ?? doors[i].a;
   const rows = {}, cab = (upper ? deck.cabins : L.cabins) || {}, fillers = [];
   const kind = id => id === 'Y' ? (type.startsWith('A2') ? 'YA' : 'Y') : id === 'J' && narrow ? 'R' : id;
-  const rearFill = ids.length > 1 ? ids.at(-1) : null;
+  const rearFill = ids.includes('Y')?'Y':null;
   // on the upper deck, a landing at the top of the stairs
   let cursor = upper ? blocks[0].x1 + .6 : aftEdge(0);
   for (const id of ids) {
@@ -168,7 +174,7 @@ export function deckPlan(type, upper = false) {
     blocks.push({...f, items: narrow ? [['closet', 'L'], ['closet', 'R']] : [['closet', 'L'], ['closet', 'C'], ['closet', 'R']], door: -1, beside: sec ? rearFill : null});
   }
   blocks.sort((a, b) => a.x0 - b.x0);
-  const plan = {type, upper, narrow, x0, x1, doors, blocks, rows, cabins: ids, src: L.src};
+  const plan = {profile:profileId(type,airline),type, upper, narrow, x0, x1, doors, blocks, rows, cabins: ids, src: L.src};
   plans.set(key, plan);
   return plan;
 }
@@ -186,15 +192,17 @@ function wingRows(type) {
 for (const type of Object.keys(AIRCRAFT)) AIRCRAFT[type].wing = wingRows(type);
 
 // Monuments and doors between the rows of one cabin, for the seat map: [{after: row, kinds: ['lav', 'galley'], door: true}]
-export function monumentsBetween(type, cabin) {
-  const plan = deckPlan(type, onUpper(type, cabin)), r = plan.rows[cabin], c = AIRCRAFT[type].cabins[cabin], out = [];
+export function monumentsBetween(type, cabin, airline=null) {
+  const plan = deckPlan(type, onUpper(type, cabin, airline),airline), r = plan.rows[cabin], c = AIRCRAFT[type].cabins[cabin], out = [];
   if (!r) return out;
-  const between = (a, b) => ({kinds: [...new Set(plan.blocks.filter(B => B.x0 > a && B.x1 < b).flatMap(B => B.items.map(([k]) => k)))], door: plan.doors.some(D => D.d > a && D.d < b)});
+  const between = (a, b) => ({zones:plan.blocks.filter(B=>B.x0>a&&B.x1<b).map(B=>B.items),kinds: [...new Set(plan.blocks.filter(B => B.x0 > a && B.x1 < b).flatMap(B => B.items.map(([k]) => k)))], door: plan.doors.some(D => D.d > a && D.d < b)});
   const all = Object.values(plan.rows).flatMap(q => q.xs).filter(x => x < r.xs[0] - .01);
   out.push({after: c.rows[0] - 1, ...between(all.length ? Math.max(...all) : -1, r.xs[0])});
   for (let i = 0; i + 1 < r.xs.length; i++) {
     const m = between(r.xs[i], r.xs[i + 1]);
     if (m.kinds.length || m.door) out.push({after: c.rows[0] + i, ...m});
   }
+  if(r.xs.at(-1)===Math.max(...Object.values(plan.rows).flatMap(q=>q.xs)))
+    out.push({after:c.rows[1],...between(r.xs.at(-1),Infinity)});
   return out.filter(m => m.kinds.length || m.door);
 }
