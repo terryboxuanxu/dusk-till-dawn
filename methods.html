@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Methods · Where should PHL fly next? · Dusk Till Dawn</title>
+  <meta name="theme-color" content="#04070d">
+  <meta name="description" content="Data, definitions, assumptions, validation and limits of the Dusk Till Dawn route opportunity study.">
+  <link rel="stylesheet" href="analysis/style.css?v=1">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><i aria-hidden="true"></i>Dusk Till Dawn</a>
+      <nav class="nav" aria-label="Sections">
+        <a href="./">Analysis</a>
+        <a href="methods.html" aria-current="page">Methods</a>
+        <a href="earth/index.html#earth">Explore the globe</a>
+      </nav>
+    </header>
+
+    <article class="doc">
+      <p class="kicker">Methods</p>
+      <h1>How the route opportunity study works</h1>
+      <p>The question is the one an airport's air service team asks before it pitches a route: where do enough local people already travel, at what price, with no nonstop or too few seats? This page lists the data, every definition and assumption, the checks against outside numbers, and what the method cannot tell you. All of the analysis is SQL in <a href="https://github.com/terryboxuanxu/dusk-till-dawn/tree/main/analysis/sql"><code>analysis/sql</code></a>, run with DuckDB.</p>
+
+      <h2>Data</h2>
+      <table>
+        <thead><tr><th>Source</th><th>What it gives</th><th>Window used</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://www.transtats.bts.gov/DatabaseInfo.asp?QO_VQ=EFI">BTS DB1B Market</a></td><td>A 10% sample of tickets sold by US airlines: origin, destination, connections, fare</td><td data-k="demand">Four quarters</td></tr>
+          <tr><td><a href="https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=GEE&amp;QO_fu146_anzr=Nv4%20Pn44vr45">BTS T-100 Domestic Segment, all carriers</a></td><td>Flights, seats and passengers actually flown on each nonstop segment, by month</td><td data-k="supply">Same 12 months, plus the latest 12</td></tr>
+        </tbody>
+      </table>
+      <p>Both are US government public data. When this was built, the newest DB1B quarter on BTS was <span data-k="lastq">2025 Q2</span>, while T-100 ran to <span data-k="lastm">Sep 2026</span>. So the demand year is older than the latest schedules. The backtest below uses that gap on purpose.</p>
+
+      <h2>Definitions</h2>
+      <ul>
+        <li><b>Market.</b> An airport pair, such as PHL–SMF, counted in both directions. DB1B records each one-way trip from where a traveller starts to where they stop, however many connections it took, so a market is true origin and destination demand, not traffic on one flight.</li>
+        <li><b>Passengers a day each way (PDEW).</b> DB1B passengers × 10 (for the 10% sample) ÷ 365 ÷ 2. The airline industry's usual unit for sizing a route.</li>
+        <li><b>Flew nonstop.</b> Share of those passengers whose trip had one flight coupon.</li>
+        <li><b>Average fare.</b> Passenger-weighted DB1B fare. Bulk (tour package) fares and fares under $25 or over $3,000 are dropped. All cabins are mixed together.</li>
+        <li><b>Fare against the US curve.</b> A regression of ln(fare) on ln(distance) over every US market with at least 10 PDEW: <span data-k="curve">ln(fare) = α + β ln(miles)</span>. A market's fare index is its fare divided by the curve at its distance, so +50% means half again what a typical market that long pays. Distance explains only part of fare, so read the index as a flag, not a price model.</li>
+        <li><b>Nonstop service.</b> From T-100, scheduled passenger flights (service class F). <i>None</i> is under one flight a week each way, <i>limited</i> is one to six, <i>daily</i> is seven or more.</li>
+        <li><b>Local demand against seats.</b> PDEW ÷ nonstop seats a day each way. Above 80% means local travellers alone would fill the flights before anyone connects.</li>
+      </ul>
+
+      <h2>Rule of thumb</h2>
+      <p>For markets with no nonstop, the page asks what local demand could fill on its own at an 80% load factor. Connecting passengers and the extra demand a new nonstop usually creates are left out, so this is a conservative floor.</p>
+      <table>
+        <thead><tr><th>Verdict</th><th>Condition</th></tr></thead>
+        <tbody>
+          <tr><td>Drive or rail market</td><td>Under 200 miles</td></tr>
+          <tr><td>Daily narrowbody</td><td>PDEW ≥ 128 (160 seats × 80%), or ≥ 152 over 2,500 miles (190 seats)</td></tr>
+          <tr><td>Daily regional jet</td><td>PDEW ≥ 61 (76 seats × 80%) and up to 1,200 miles</td></tr>
+          <tr><td>Several a week</td><td>Enough for three or more narrowbody round trips a week</td></tr>
+          <tr><td>Weekly or seasonal</td><td>Enough for one to two a week</td></tr>
+          <tr><td>Not yet</td><td>Less than one a week</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Checks against outside numbers</h2>
+      <h3>1. Do the two datasets agree at PHL?</h3>
+      <p data-k="phl">Over the demand year, DB1B shows local trips starting or ending at PHL, and T-100 shows passengers on PHL's domestic nonstop flights.</p>
+      <p>A connecting passenger appears twice in T-100 (arriving and leaving) and never as a local trip in DB1B, so half the gap estimates the connecting traffic. PHL is a hub for American Airlines, so a sizeable connecting share is expected. This is a consistency check, not a measurement: DB1B is a sample, misses some tickets sold by foreign airlines, and the two datasets count slightly different populations.</p>
+      <h3>2. Backtest: did markets the rule flagged get a nonstop?</h3>
+      <p data-k="backtest">Every US market with no nonstop in the demand year was grouped by verdict, then checked in the latest 12 months of T-100.</p>
+      <p>The share falls steadily from <i>daily</i> to <i>not yet</i>, so the rule carries signal. Most flagged markets still have no nonstop: demand is necessary, not sufficient.</p>
+
+      <h2>What this cannot tell you</h2>
+      <ul>
+        <li><b>Domestic only.</b> International markets from PHL need data DB1B does not fully cover.</li>
+        <li><b>Airport, not catchment.</b> People near Philadelphia who drive to EWR, BWI or ABE count at those airports. A real air service study estimates this leakage with ticket or survey data.</li>
+        <li><b>Small markets are noisy.</b> At 10% sampling, a market under about 10 PDEW rests on a few hundred tickets a year.</li>
+        <li><b>No stimulation, no flow.</b> New nonstops usually grow a market, and hub flights carry connecting passengers. Both would raise the verdicts.</li>
+        <li><b>No airline economics.</b> Aircraft availability, crew bases, slot limits, hub strategy and competitive response decide whether a route opens.</li>
+        <li><b>Past data.</b> Schedules change every season. The latest T-100 month is shown on the page.</li>
+      </ul>
+
+      <h2>Reproduce it</h2>
+      <ol>
+        <li>Download four quarters of DB1B Market from <a href="https://www.transtats.bts.gov/PREZIP/">BTS PREZIP</a> (files named <code>Origin_and_Destination_Survey_DB1BMarket_YYYY_Q.zip</code>, about 100 MB each).</li>
+        <li>Download T-100 Domestic Segment (All Carriers) for the matching years with fields DEPARTURES_SCHEDULED, DEPARTURES_PERFORMED, SEATS, PASSENGERS, DISTANCE, AIR_TIME, UNIQUE_CARRIER, CARRIER, ORIGIN, DEST, AIRCRAFT_TYPE, AIRCRAFT_CONFIG, YEAR, MONTH and CLASS.</li>
+        <li>Run <code>pip install duckdb</code>, then <code>python analysis/build.py --db1b *.zip --t100 t100_*.zip</code>. It runs the SQL files in order and writes <code>analysis/data/</code>.</li>
+      </ol>
+      <p>The SQL: <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/01_db1b_markets.sql">markets</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/02_t100_segments.sql">segments</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/03_pairs.sql">pairs</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/04_fare_curve.sql">fare curve</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/05_opportunities.sql">opportunities</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/06_airport_stats.sql">airport check</a>, <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/analysis/sql/07_backtest.sql">backtest</a>.</p>
+
+      <!--
+        "My part" (Terry to write, in your own words, then remove this comment):
+        - Why I asked this question and chose PHL
+        - Which data I picked and why (DB1B vs DOT fare report, T-100)
+        - The assumptions I set (80% load factor, aircraft sizes, 200-mile cutoff) and what I would change
+        - What I found most surprising
+        - Tools: DuckDB SQL, JavaScript, and where AI assistance was used
+      -->
+      <h2>About</h2>
+      <p>Analysis by Terry Boxuan Xu. The globe, flight explorer and sunset seat finder that started this project are still here under <a href="earth/index.html#earth">Explore the globe</a>.</p>
+    </article>
+
+    <footer class="foot">
+      <span>Data: US DOT Bureau of Transportation Statistics.</span>
+      <nav><a href="./">Analysis</a><a href="earth/index.html#earth">Explore the globe</a><a href="CREDITS.md">Credits</a></nav>
+    </footer>
+  </div>
+  <script type="module">
+    const D = await fetch('analysis/data/index.json?v=20261217').then(r => r.json());
+    const n0 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0}), n1 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 1});
+    const m = ym => new Date(ym + '-01T00:00:00').toLocaleString('en-US', {month: 'short', year: 'numeric'});
+    const q = D.demand.quarters, qs = v => `${String(v).slice(0, 4)} Q${String(v).slice(4)}`;
+    const set = (k, html) => { const el = document.querySelector(`[data-k="${k}"]`); if (el) el.innerHTML = html };
+    set('demand', `${qs(q[0])} to ${qs(q[1])}`);
+    set('lastq', qs(q[1])); set('lastm', m(D.supply_now.to));
+    set('supply', `${m(D.demand.from)} onward for the same year; latest 12 months ${m(D.supply_now.from)} to ${m(D.supply_now.to)}`);
+    const c = D.fare_curve;
+    set('curve', `ln(fare) = ${c.alpha} + ${c.beta} × ln(miles), fitted on ${n0.format(c.n)} markets, R² = ${c.r2}`);
+    const p = D.airports.find(a => a[0] === 'PHL');
+    if (p) set('phl', `Over the demand year, DB1B shows <b>${n1.format(p[1] / 1e6)} million</b> local trips starting or ending at PHL, and T-100 shows <b>${n1.format(p[3] / 1e6)} million</b> passengers on PHL's domestic nonstop flights. Half the gap is about <b>${n1.format(p[5] / 1e6)} million</b> connecting passengers, roughly ${n0.format(p[5] / (p[5] + p[1]) * 100)}% of everyone passing through.`);
+    const rows = D.backtest.map(([v, n, k]) => `<tr><td>${v === 'daily' ? 'Daily (narrowbody or regional jet)' : v[0].toUpperCase() + v.slice(1)}</td><td>${n0.format(n)}</td><td>${n0.format(k)}</td><td>${n1.format(k / n * 100)}%</td></tr>`).join('');
+    document.querySelector('[data-k="backtest"]').insertAdjacentHTML('afterend', `<table><thead><tr><th>Verdict</th><th>Markets with no nonstop</th><th>Nonstop in latest year</th><th>Share</th></tr></thead><tbody>${rows}</tbody></table>`);
+  </script>
+</body>
+</html>

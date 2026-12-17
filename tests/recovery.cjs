@@ -49,9 +49,9 @@ let server=http.createServer((req,res)=>{
   await p.waitForSelector('button.sp-seat[aria-selected=true]')
   assert.match(p.url(),row==12?/20A/:/32A/)
   assert.equal(await p.locator('.sp-recovery').isVisible(),row===12)
-  await p.locator('button[data-mode=cabin]').click({timeout:60000})
+  await p.locator('button[data-mode=window]').click({timeout:60000})
   await p.waitForTimeout(1800)
-  const screen=await p.locator('.sp-cabin3d').screenshot()
+  const screen=await p.locator('.sp-port').screenshot()
   const png=require('pngjs').PNG.sync.read(screen)
   let s=0,q=0,n=0
   for(let y=80;y<png.height-80;y+=2)for(let x=50;x<png.width-50;x+=2){let v=png.data[(y*png.width+x)*4+1];s+=v;q+=v*v;n++}

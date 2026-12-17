@@ -1,5 +1,11 @@
 # Dusk Till Dawn · Sources
 
+## Route opportunity study (home page and Methods)
+
+- US DOT Bureau of Transportation Statistics, [Airline Origin and Destination Survey (DB1B) Market](https://www.transtats.bts.gov/DatabaseInfo.asp?QO_VQ=EFI), 2024 Q3 to 2025 Q2, from [PREZIP](https://www.transtats.bts.gov/PREZIP/). A 10% sample of tickets on US carriers. US government public data.
+- US DOT Bureau of Transportation Statistics, [T-100 Domestic Segment (All Carriers)](https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=GEE&QO_fu146_anzr=Nv4%20Pn44vr45), January 2024 to September 2026. US government public data.
+- Built with [DuckDB](https://duckdb.org/) (MIT). Queries in `analysis/sql`, rebuild with `analysis/build.py`. Only aggregated airport-pair figures are published; no ticket records are republished.
+
 ## Aircraft
 
 Manufacturer planning publications consulted 2026-12-13. These are references for facts and measurements only. No manufacturer artwork, scans or vector paths are distributed. Profile surfaces and contours are independently constructed using principal dimensions, estimated stations, family-specific curvature and original layered shading. Artwork is illustrative. Secondary details including windows, engine options, gear, cabin layout and liveries are approximate. Marks and names belong to their respective owners.

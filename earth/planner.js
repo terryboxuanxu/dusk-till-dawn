@@ -1,4 +1,4 @@
-import {routes} from './compare.js?v=1';
+import {routes} from './compare.js?v=2';
 import {orbit} from './orbit.js?v=3';
 import {I,logo,stars} from './art.js?v=2';
 import {airports,makeTrip,DEFAULT_WAITS} from './journey.js?v=3';
@@ -9,7 +9,7 @@ import {profileSVG} from './profile.js?v=8';
 import {sheets} from './sources.js?v=1';
 import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=5';
 import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=6';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=7';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=8';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
 root.innerHTML='<link rel="stylesheet" href="./planner.css?v=5"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
@@ -69,7 +69,7 @@ function render(){
   }else page=search(s);
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
-  <div class="row">${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
+  <div class="row"><a class="smallbtn" href="../">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
   <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
   if(!flight)attachEarth(app,s.codes);
   if(home){
@@ -124,7 +124,7 @@ async function init(){
   if(s.codes[0]&&!departure(s,s.time)){s.time='07:00';s.warn='That local time does not exist. Choose another departure.'}
   await go(['earth','search'].includes(page)?'search':page,false);
   if(s.page==='flight'&&!savedSeat&&p.get('inspect')==='cockpit')nose();
-  if(ok&&savedSeat&&s.page==='flight')await openSeat(allowed(['window','cabin'],p.get('view'),'aircraft'),savedSeat);
+  if(ok&&savedSeat&&s.page==='flight')await openSeat(allowed(['window','cabin'],p.get('view'),'aircraft').replace('cabin','window'),savedSeat); // the 3D cabin was retired; old cabin links open the window
   host.querySelector('#loading')?.remove();
 }
 async function openSeat(mode,saved){
@@ -132,7 +132,7 @@ async function openSeat(mode,saved){
   if(!seatPage){
     app.setAttribute('aria-busy','true');
     try {
-      const {seatPage:factory}=await import('./seat.js?v=39');
+      const {seatPage:factory}=await import('./seat.js?v=40');
       if(id!==rev)return;
       seatPage=factory(document.getElementById('seat-page'),{fmtDur,onClose:leaveSeat});
     }catch{popup('Seat preview unavailable','<p>Check your connection and try again.</p>');return}
@@ -143,7 +143,7 @@ async function openSeat(mode,saved){
   seatPage.open(x,x.trip.departure,tok);
   if(mode!=='aircraft'){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    if(id===rev&&seatPage.open_)document.querySelector('button[data-mode="'+mode+'"]').click();
+    if(id===rev&&seatPage.open_)document.querySelector('button[data-mode="'+mode+'"]')?.click();
   }
 }
 function leaveSeat(){
@@ -272,7 +272,7 @@ root.addEventListener('click',async e=>{
   if(a==='custom')return custom();
   if(a==='nose')return nose();
   if(a==='model'||a==='expand'){expanded=a==='expand';return models()}
-  if(['aircraft','cabin','window'].includes(a))return openSeat(a);
+  if(['aircraft','window'].includes(a))return openSeat(a);
   if(a==='daylight'){reset();s.find=false;return go('results')}
   if(a==='browse'){reset();s.find=true;return go('results')}
   if(a==='home'){

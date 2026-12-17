@@ -93,8 +93,8 @@ let server=http.createServer((req,res)=>{
  await find('HBE-DXB')
  await fits()
  await visit('flight=DXB-SYD&seat=0.EK.A388-J-6A&view=cabin')
- await page.waitForSelector('.sp-hint:visible')
- console.log(await page.locator('.sp-hint').innerText())
+ await page.waitForSelector('.sp-windowview:visible')
+ assert.match(page.url(),/view=window/)
  await img('liveek')
  assert.deepEqual(errors,[])
  }finally{await b.close()}
