@@ -93,9 +93,20 @@ function cpu(canvas){
  };
 }
 const plane=new Path2D('M18 0Q17-2.5 11-2.5H4L-6-15H-10L-5-2.5H-13L-17-7H-19L-17 0-19 7H-17L-13 2.5H-5L-10 15H-6L4 2.5H11Q17 2.5 18 0');
+// Great circle between two points in radians, as a function of t in [0, 1].
+function arc(a,b){
+ const v=p=>[cos(p.lat)*cos(p.lon),cos(p.lat)*sin(p.lon),sin(p.lat)],A=v(a),B=v(b);
+ const d=Math.acos(clamp(A[0]*B[0]+A[1]*B[1]+A[2]*B[2],-1,1));
+ return t=>{
+  if(d<1e-6)return a;
+  const s1=sin((1-t)*d)/sin(d),s2=sin(t*d)/sin(d),x=s1*A[0]+s2*B[0],y=s1*A[1]+s2*B[1],z=s1*A[2]+s2*B[2];
+  return {lon:atan2(y,x),lat:atan2(z,Math.hypot(x,y))};
+ };
+}
 export function orbit(){
  const el=document.createElement('div'),overlay=document.createElement('canvas');
- let surface=document.createElement('canvas'),paint,img,trip,prev,lon,lat,zoom=1,frame=0,hi=false;
+ let surface=document.createElement('canvas'),paint,img,trip,prev,lon,lat,zoom=1,frame=0,hi=false,gaps=null,hits=[],hover=null,down=null;
+ const tip=document.createElement('div');tip.className='gap-tip';tip.hidden=true;
  const pointers=new Map(),ctx=overlay.getContext('2d');
  el.className='world orbit';el.tabIndex=0;el.setAttribute('role','group');
  el.setAttribute('aria-label','Earth. Drag to rotate, scroll to zoom or use the arrow keys. Home resets the view.');
@@ -126,6 +137,17 @@ export function orbit(){
    const p=trip?.mid||{lon:-38,lat:54};
    lon=p.lon*rad;lat=clamp(p.lat-22,-78,70)*rad;zoom=1;
    let x=(right+left)/2,y=(top+bottom)/2;
+   if(gaps){
+     // Frame the airport and its biggest gaps in the free area beside the form.
+     const o={lon:gaps.at.lon*rad,lat:gaps.at.lat*rad},near=p=>Math.acos(clamp(sin(o.lat)*sin(p.lat)+cos(o.lat)*cos(p.lat)*cos(p.lon-o.lon),-1,1))<.7;
+     const pts=[o,...gaps.missing.map(p=>({lon:p.lon*rad,lat:p.lat*rad})).filter(near)];
+     let X=0,Y=0,Z=0;for(const p of pts){X+=cos(p.lat)*cos(p.lon);Y+=cos(p.lat)*sin(p.lon);Z+=sin(p.lat)}
+     lon=atan2(Y,X);lat=atan2(Z,Math.hypot(X,Y))-12*rad; // seen a little from the south, so the curve of the Earth shows
+     const q=pts.map(p=>project(p,0,1)),xs=q.map(a=>a.x),ys=q.map(a=>a.y);
+     zoom=clamp(.76*min(2.4*max(115,right-left)/(w*max(.01,max(...xs)-min(...xs))),2.4*max(96,bottom-top)/(w*max(.01,max(...ys)-min(...ys)))),.5,small?1.7:1.75);
+     const r=w*zoom/2.4;x-=(max(...xs)+min(...xs))*r/2;y-=(max(...ys)+min(...ys))*r/2;
+     el.style.left=x+'px';el.style.top=y+'px';return;
+   }
    if(trip){
      const dist=trip.km/6371;
      if(dist>1.55)lat=p.lat*rad;
@@ -166,6 +188,7 @@ export function orbit(){
    if(img){paint(img,lon,lat,zoom/scale,w,pointers.size>0);delete el.dataset.error}
    const ratio=min(2,devicePixelRatio,2400/w);
    overlay.width=overlay.height=Math.round(w*ratio);ctx.scale(ratio,ratio);
+   if(gaps)return drawGaps(size,w);
    if(!trip)return;
    const r=size*zoom/2.4,mid=w/2,small=innerWidth<768;
    const toScreen=p=>project(p,mid,r);
@@ -211,21 +234,97 @@ export function orbit(){
     ctx.restore();
    }
  }
+ // Route gaps: today's nonstops as faint lines, demand with no nonstop as glowing dashes.
+ function drawGaps(size,w){
+   const r=size*zoom/2.4,mid=w/2,small=innerWidth<768,toScreen=p=>project(p,mid,r);gaps.w=w;
+   const o={lon:gaps.at.lon*rad,lat:gaps.at.lat*rad},O=toScreen(o);
+   const path=(d,rise)=>{
+     const f=arc(o,{lon:d.lon*rad,lat:d.lat*rad}),end=toScreen(f(1)),len=Math.hypot(end.x-O.x,end.y-O.y),dx=end.x-O.x,dy=end.y-O.y,h=min(rise,len*.14);
+     ctx.beginPath();let open=false;
+     for(let i=0;i<=64;i++){
+       const t=i/64,p=toScreen(f(t));if(p.z<=0){open=false;continue}
+       const lift=4*t*(1-t)*h;if(len>1){p.y-=lift*abs(dx)/len;p.x+=lift*dy*(dx>=0?1:-1)/len}
+       if(open)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);open=true;
+     }
+     return end;
+   };
+   ctx.save();ctx.lineCap='round';
+   ctx.strokeStyle='#a9d6ff59';ctx.lineWidth=small?.9:1.3;
+   for(const d of gaps.nonstops){path(d,small?14:30);ctx.stroke()}
+   for(const d of gaps.nonstops){const p=toScreen({lon:d.lon*rad,lat:d.lat*rad});if(p.z>0){ctx.beginPath();ctx.arc(p.x,p.y,small?1.6:2.2,0,PI*2);ctx.fillStyle='#cfe8ff';ctx.fill()}}
+   hits=[];
+   // Code labels: try four spots around each end and skip any that would overlap.
+   const placed=[[O.x-30,O.y-(small?30:40),60,small?22:28]],label=(t,x,y,size)=>{
+     ctx.font='600 '+size+'px system-ui';const tw=ctx.measureText(t).width,h=size+4;
+     for(const [dx,dy] of [[8,-6],[8,size+6],[-tw-8,-6],[-tw-8,size+6]]){
+       const box=[x+dx,y+dy-size,tw,h];
+       if(placed.some(b=>box[0]<b[0]+b[2]&&b[0]<box[0]+box[2]&&box[1]<b[1]+b[3]&&b[1]<box[1]+box[3]))continue;
+       placed.push(box);ctx.textAlign='left';ctx.fillStyle='#fff3e4';ctx.shadowColor='#000';ctx.shadowBlur=6;ctx.fillText(t,x+dx,y+dy);ctx.shadowBlur=0;return;
+     }
+   };
+   const maxP=max(...gaps.missing.map(d=>d.pdew),1),ends=[];
+   gaps.missing.forEach((d,i)=>{
+     const width=(small?1:1.3)+2.4*sqrt(d.pdew/maxP),on=hover===d;
+     ctx.setLineDash([small?4:7,small?4:6]);ctx.strokeStyle=on?'#fff1de':'#ffc98a';ctx.lineWidth=on?width+1:width;
+     ctx.shadowColor='#ff9d55';ctx.shadowBlur=on?16:8;ctx.globalAlpha=hover&&!on?.45:1;
+     const end=path(d,small?16:34);ctx.stroke();ctx.shadowBlur=0;ctx.setLineDash([]);ctx.globalAlpha=1;
+     if(end.z>0)ends.push([d,end,on]);
+   });
+   // ends and labels on top of every line, largest market first
+   for(const [d,end,on] of ends){
+     ctx.beginPath();ctx.arc(end.x,end.y,(small?3.6:5)+(on?2:0),0,PI*2);ctx.fillStyle=on?'#fff1de':'#ffc98a';ctx.fill();ctx.strokeStyle='#04070d';ctx.lineWidth=2;ctx.stroke();
+     hits.push({d,x:end.x,y:end.y});
+   }
+   const hot=ends.find(e=>e[2]);if(hot)label(hot[0].code,hot[1].x,hot[1].y,small?12:15);
+   for(const [d,end,on] of ends)if(!on)label(d.code,end.x,end.y,small?11:14);
+   ctx.beginPath();ctx.arc(O.x,O.y,small?6:8,0,PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#99cfff';ctx.lineWidth=3;ctx.stroke();
+   ctx.font='600 '+(small?13:18)+'px system-ui';ctx.textAlign='center';ctx.fillStyle='white';ctx.shadowColor='black';ctx.shadowBlur=8;ctx.fillText(gaps.origin,O.x,O.y-(small?13:18));
+   ctx.restore();
+ }
+ function hitAt(e){
+   if(!gaps)return null;
+   const rect=overlay.getBoundingClientRect(),k=rect.width/(gaps.w||rect.width);
+   const x=(e.clientX-rect.left)/k,y=(e.clientY-rect.top)/k;
+   let best=null,dist=innerWidth<768?22:16;
+   for(const h of hits){const d=Math.hypot(h.x-x,h.y-y);if(d<dist){dist=d;best=h.d}}
+   return best;
+ }
+ function showTip(e,d){
+   const host=el.parentElement;
+   if(!d){tip.hidden=true;el.style.cursor='';return}
+   if(tip.parentElement!==host)host.append(tip);
+   tip.innerHTML='<b>'+d.city+' '+d.code+' · no nonstop</b><span>'+d.text+'</span><small>Tap to search this route</small>';
+   tip.hidden=false;el.style.cursor='pointer';
+   const box=host.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+   tip.style.left=clamp(e.clientX-box.left+14,8,box.width-w-8)+'px';
+   tip.style.top=clamp(e.clientY-box.top+14,8,box.height-h-8)+'px';
+ }
  function drag(dx,dy){
    const k=2.4/(zoom*el.clientWidth);lon=((lon-dx*k+PI*5)%(PI*2))-PI;
    lat=clamp(lat+dy*k,-1.54,1.54);refresh();
  }
  function magnify(scale){zoom=clamp(zoom*scale,.42,2.45);refresh()}
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);el.classList.add('dragging');detail()};
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);el.classList.add('dragging');detail();down={x:e.clientX,y:e.clientY,hit:hitAt(e)}};
  el.onpointermove=e=>{
-   const old=pointers.get(e.pointerId);if(!old)return;
+   const old=pointers.get(e.pointerId);
+   if(!old){const d=hitAt(e);if(d!==hover){hover=d;refresh()}showTip(e,d);return}
    pointers.set(e.pointerId,e);
    if(pointers.size===2){
      const other=[...pointers.values()].find(p=>p!==e),dist=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
      magnify(dist(e)/max(1,dist(old)));
    }else drag(e.clientX-old.clientX,e.clientY-old.clientY);
  };
- el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{pointers.delete(e.pointerId);if(!pointers.size)el.classList.remove('dragging');refresh()};
+ el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{
+   pointers.delete(e.pointerId);if(!pointers.size)el.classList.remove('dragging');
+   // a tap (not a drag) on a gap endpoint searches that route
+   if(e.type==='pointerup'&&down?.hit&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&hitAt(e)===down.hit){
+     const code=down.hit.code;down=null;tip.hidden=true;
+     el.dispatchEvent(new CustomEvent('gap-pick',{detail:code,bubbles:true}));return;
+   }
+   if(e.type==='pointerup')down=null;
+   refresh();
+ };
+ el.onpointerleave=()=>{if(hover){hover=null;refresh()}tip.hidden=true};
  el.onwheel=e=>{if(e.ctrlKey||innerWidth<768||(!e.shiftKey&&el.parentElement.classList.contains('results')&&document.documentElement.scrollHeight>innerHeight+8))return;e.preventDefault();magnify(Math.exp(-e.deltaY*.001));detail()};
  el.ondblclick=reset;
  surface.addEventListener('webglcontextlost',e=>{e.preventDefault();paint=null});
@@ -236,7 +335,7 @@ export function orbit(){
    e.preventDefault();
  };
  new ResizeObserver(refresh).observe(el);window.addEventListener('resize',refresh);
- return (app,codes)=>{
+ const attach=(app,codes)=>{
    if(!img&&!prev)load('earth-lite');
    const key=codes.join('-');app.prepend(el);
    if(key!==prev){trip=codes.every(Boolean)?makeTrip(codes,0):null;reset();prev=key}
@@ -244,4 +343,9 @@ export function orbit(){
    clearTimeout(settle);if(innerWidth>=768)settle=setTimeout(detail,420);
    refresh();
  };
+ // Show or hide route gaps for one airport: {origin, at, nonstops, missing} or null.
+ // Screen positions of the dashed-route ends (used by tests).
+ el.gapTargets=()=>{const b=overlay.getBoundingClientRect(),k=b.width/(gaps?.w||b.width);return hits.map(h=>({code:h.d.code,x:b.left+h.x*k,y:b.top+h.y*k}))};
+ attach.gaps=data=>{gaps=data;hover=null;hits=[];tip.hidden=true;el.dataset.gaps=data?data.origin:'';reset()};
+ return attach;
 }

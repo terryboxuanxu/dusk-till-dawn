@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Where should PHL fly next? · Dusk Till Dawn</title>
+  <meta name="theme-color" content="#04070d">
+  <meta name="description" content="A route opportunity study for any US airport, built from one year of BTS ticket (DB1B) and flight (T-100) data. Philadelphia is the case study.">
+  <meta property="og:title" content="Where should PHL fly next?">
+  <meta property="og:description" content="Unserved markets, thin schedules and one-airline fares for 283 US airports, from public BTS data.">
+  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/earth/assets/atlantic.webp">
+  <link rel="stylesheet" href="analysis/style.css?v=2">
+  <link rel="preload" href="analysis/data/index.json?v=20261217" as="fetch" crossorigin>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="earth/index.html#earth"><svg aria-hidden="true" viewBox="0 0 48 38" fill="none" stroke-width="2.1" stroke-linecap="round"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#ffce97"/><stop offset="1" stop-color="#ff946c"/></linearGradient></defs><path d="M10 23a14 14 0 0 1 28 0" stroke="url(#d)"/><path stroke="white" d="M2 24q22-5 44 0M9 29q15-2 30 0m-23 5h16"/></svg>Dusk Till Dawn</a>
+      <nav class="nav" aria-label="Sections">
+        <a href="earth/index.html#earth">Globe</a>
+        <a href="analysis.html" aria-current="page">Analysis</a>
+        <a href="methods.html">Methods</a>
+      </nav>
+    </header>
+
+    <section class="hero" aria-labelledby="title">
+      <p class="kicker">Route opportunity study · US domestic · BTS DB1B + T-100</p>
+      <h1 id="title">Where should <span id="code">PHL</span> fly next?</h1>
+      <p class="lede" id="lede">Airports pay consultants to answer this before they pitch a new route to an airline. Here is the same first pass from public data: who already flies from <span class="ap-name">Philadelphia</span> with a connection, where the nonstop seats are thin, and where one airline sets the price.</p>
+      <div class="pick">
+        <label for="airport">Airport</label>
+        <input id="airport" list="airports" autocomplete="off" spellcheck="false" placeholder="Type a code or city, e.g. SMF">
+        <datalist id="airports"></datalist>
+        <div class="chips" id="quick" aria-label="Try"></div>
+      </div>
+      <div class="stats" id="stats" aria-live="polite"></div>
+      <p class="fine" id="period"></p>
+    </section>
+
+    <section class="finding" aria-labelledby="f1">
+      <header>
+        <p class="kicker">Finding 1 · Demand with no nonstop</p>
+        <h2 id="f1">Travellers already making the trip, one connection at a time</h2>
+        <p>Markets with no nonstop at least weekly during the study year, ranked by local passengers a day each way. The dashed lines show what that demand could fill on its own at 80% full.</p>
+      </header>
+      <div class="panel glass">
+        <div class="legend" id="l1"></div>
+        <div id="c1"></div>
+        <p class="takeaway" id="t1"></p>
+      </div>
+    </section>
+
+    <section class="finding" aria-labelledby="f2">
+      <header>
+        <p class="kicker">Finding 2 · Thin schedules</p>
+        <h2 id="f2">Nonstops that local travellers alone could fill</h2>
+        <p>Existing nonstops where local demand is large next to the seats on offer. At a hub, connecting passengers come on top, so these flights are even fuller than shown.</p>
+      </header>
+      <div class="panel glass">
+        <div class="legend"><span><i class="hollow"></i>Nonstop seats a day each way, study year</span><span><i style="background:var(--s1)"></i>Local passengers a day each way</span></div>
+        <div id="c2"></div>
+        <p class="takeaway" id="t2"></p>
+      </div>
+    </section>
+
+    <section class="finding" aria-labelledby="f3">
+      <header>
+        <p class="kicker">Finding 3 · Pricing power</p>
+        <h2 id="f3">Where one airline sets the price</h2>
+        <p>Average one-way fare against distance. The curve is what a typical US market of that length paid. Markets far above it, sold mostly by one airline, are where a second carrier would be welcomed by travellers and by the airport.</p>
+      </header>
+      <div class="panel glass">
+        <div class="legend"><span><i class="dot" style="background:var(--s2)"></i>One airline sells 80% or more</span><span><i class="dot" style="background:var(--s1)"></i>Shared market</span><span><i class="rule"></i>US fare curve</span><span>Dot size: passengers</span></div>
+        <div id="c3"></div>
+        <p class="takeaway" id="t3"></p>
+      </div>
+    </section>
+
+    <section class="finding" aria-labelledby="g">
+      <header>
+        <p class="kicker">Your turn</p>
+        <h2 id="g">Be the route planner</h2>
+        <p>Five markets from <span class="ap-name">Philadelphia</span>. Make the call with the numbers an analyst would see, then check it against the rule of thumb and against what airlines actually flew a year later.</p>
+      </header>
+      <div class="game" id="game"></div>
+    </section>
+
+    <section class="finding" aria-labelledby="b">
+      <header>
+        <p class="kicker">Does it work?</p>
+        <h2 id="b">Backtest across every US airport</h2>
+        <p>Every market with no nonstop in the study year, grouped by the verdict above. Share that had a nonstop at least weekly in the latest 12 months of T-100.</p>
+      </header>
+      <div class="panel glass">
+        <div id="c4"></div>
+        <p class="takeaway" id="t4"></p>
+      </div>
+    </section>
+
+    <section class="finding" aria-labelledby="all">
+      <header>
+        <p class="kicker">Data</p>
+        <h2 id="all">Every market from <span class="ap-code">PHL</span></h2>
+        <p>The table behind the charts. Methods, assumptions and the SQL are on the <a href="methods.html">Methods page</a>.</p>
+      </header>
+      <details class="table glass panel" id="tablebox"><summary>Show the table</summary><div class="scroll" id="table"></div></details>
+    </section>
+
+    <footer class="foot">
+      <span>Analysis by Terry Boxuan Xu. Data: US DOT Bureau of Transportation Statistics, DB1B Market and T-100 Domestic Segment.</span>
+      <nav><a href="earth/index.html#earth">Globe</a><a href="methods.html">Methods</a><a href="CREDITS.md">Credits</a><a href="https://github.com/terryboxuanxu/dusk-till-dawn/tree/main/analysis">SQL on GitHub</a></nav>
+    </footer>
+  </div>
+  <div id="tip" role="tooltip"></div>
+  <script type="module" src="analysis/app.js?v=1"></script>
+</body>
+</html>

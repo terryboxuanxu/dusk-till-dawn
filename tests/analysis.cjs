@@ -1,4 +1,4 @@
-// The analysis home page and Methods: charts render for PHL and another airport, the
+// The analysis page and Methods: charts render for PHL and another airport, the
 // planner game runs to a score, old share links still reach the globe, nothing overflows.
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..'),out=process.env.SCREEN_DIR||'test-results/'
@@ -17,7 +17,7 @@ const server=http.createServer((req,res)=>{
  try{
   const p=await b.newPage({viewport:{width:1280,height:900}})
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
-  await p.goto(base)
+  await p.goto(base+'analysis.html')
   await p.waitForSelector('#c1 svg')
   for(const id of ['c1','c2','c3','c4'])assert.ok(await p.locator('#'+id+' svg, #'+id+' .empty').count(),id)
   assert.match(await p.locator('#t1').innerText(),/PHL/)
@@ -38,7 +38,9 @@ const server=http.createServer((req,res)=>{
   await p.locator('#quick [data-c="ABE"]').click()
   await p.waitForFunction(()=>document.querySelector('#code').textContent==='ABE')
   assert.match(p.url(),/airport=ABE/)
-  await p.goto(base+'?airport=SMF');await p.waitForFunction(()=>document.querySelector('#code').textContent==='SMF')
+  await p.goto(base+'?airport=SMF');await p.waitForURL(/analysis\.html\?airport=SMF/);await p.waitForFunction(()=>document.querySelector('#code').textContent==='SMF')
+  // the globe is the home page
+  await p.goto(base);await p.waitForURL(/earth\/index\.html/);await p.waitForSelector('a[href="../analysis.html"]')
   // old share links go to the globe
   await p.goto(base+'?flight=JFK-LHR#earth');await p.waitForURL(/earth\/index\.html\?flight=JFK-LHR#earth/)
   // methods fills its numbers
@@ -46,12 +48,12 @@ const server=http.createServer((req,res)=>{
   assert.match(await p.locator('[data-k="phl"]').innerText(),/million/)
   for(const w of [390,360]){
    await p.setViewportSize({width:w,height:800})
-   for(const u of ['','methods.html']){
+   for(const u of ['analysis.html','methods.html']){
     await p.goto(base+u);await p.waitForTimeout(600)
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+u+' '+w)
    }
   }
-  await p.goto(base);await p.waitForSelector('#c3 svg');await p.screenshot({path:path.join(out,'analysis-390.jpg'),quality:85,fullPage:true})
+  await p.goto(base+'analysis.html');await p.waitForSelector('#c3 svg');await p.screenshot({path:path.join(out,'analysis-390.jpg'),quality:85,fullPage:true})
   assert.deepEqual(errors,[])
   console.log('Passed analysis')
  }finally{await b.close()}
