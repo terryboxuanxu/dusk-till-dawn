@@ -6,6 +6,7 @@ The analysis is SQL run with DuckDB: `analysis/sql/01_*.sql` to `07_*.sql`. Rebu
 
 The home page is the globe and window-seat planner (`earth/`):
 
+- **Route gaps** ("Where should PHL fly next?" under the search button) draws the study on the globe: thin lines are today's nonstops from the chosen airport, glowing dashes are the ten largest markets with travellers but no nonstop. Hover for the numbers, tap a dash to search that route. Searched routes inside the study show a one-line route insight above the results. `earth/insight.js` reads the same JSON as the analysis page.
 - **Find flights** compares modelled direct, one-stop and two-stop paths. Search by hub, edit layovers, sort by time or cost and expand a path for local times. Your quotes in USD stay in this tab. Historical costs are US market averages. Separate leg averages are added for an illustrative comparison only.
 - **Compare departure times** simulates the trip on the selected day. Each leg has its own aircraft, daylight and seat preview. Click the aircraft to inspect its flight deck and open the manufacturer's drawing.
 - **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. Galleys, lavatories, bars, closets and stairs follow a typical cabin layout for each type in `earth/lopa.js` and `earth/interiors.js`. Public reference links are in Layout notes. Seat rows, the seat map and window alignment all read that one layout. They are typical positions, not any one airline's monuments. Window view shows the sky and ground from the chosen seat. My seat returns to the original selection. Clicking another window selects its adjacent row.
@@ -27,7 +28,7 @@ The project began with the 2026 #30DayMapChallenge. The current planner uses an 
 
 ## Verification
 
-Run `node tests/network.mjs` with Node 22.12+ for airport coverage and transfer times. With Node, Playwright, pngjs and Chrome available, run `node tests/analysis.cjs` for the analysis pages, then `node tests/routes.cjs`, `node tests/planner.cjs`, `node tests/recovery.cjs` and `node tests/poster.cjs` for the globe and seat planner. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
+Run `node tests/network.mjs` with Node 22.12+ for airport coverage and transfer times. With Node, Playwright, pngjs and Chrome available, run `node tests/analysis.cjs` for the analysis pages and `node tests/gaps.cjs` for route gaps on the globe, then `node tests/routes.cjs`, `node tests/planner.cjs`, `node tests/recovery.cjs` and `node tests/poster.cjs` for the globe and seat planner. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
 
 Created by Terry Boxuan Xu.
 

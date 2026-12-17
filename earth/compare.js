@@ -1,6 +1,6 @@
 import {I} from './art.js?v=2';
 import {airports,makeTrip} from './journey.js?v=3';
-import {fmtDur,city,esc,ext} from './views.js?v=8';
+import {fmtDur,city,esc,ext} from './views.js?v=9';
 import {departure,dateText} from './simulate.js?v=6';
 import {operatorsFor,AIRLINES} from './airlines.js?v=5';
 import {compare,historic,stamp} from './network.js?v=1';

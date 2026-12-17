@@ -1,5 +1,6 @@
-import {routes} from './compare.js?v=2';
-import {orbit} from './orbit.js?v=3';
+import {routes} from './compare.js?v=3';
+import {orbit} from './orbit.js?v=4';
+import {analysisIndex,covered,gapsFor,insight} from './insight.js?v=1';
 import {I,logo,stars} from './art.js?v=2';
 import {airports,makeTrip,DEFAULT_WAITS} from './journey.js?v=3';
 import {addDays} from './solar.js';
@@ -9,13 +10,13 @@ import {profileSVG} from './profile.js?v=8';
 import {sheets} from './sources.js?v=1';
 import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=5';
 import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=6';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=8';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=9';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
-root.innerHTML='<link rel="stylesheet" href="./planner.css?v=5"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
+root.innerHTML='<link rel="stylesheet" href="./planner.css?v=7"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
-let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='';
+let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='',study,gapView=null,gapReady=false;
 const allowed=(a,b,d)=>a.includes(b)?b:d, clamp=(v,n,k)=>Math.max(n,Math.min(k,Math.floor(+v||0)));
 const isRoute=a=>a&&[2,3,4].includes(a.length)&&new Set(a).size===a.length&&a.every(c=>/^[A-Z]{3}$/.test(c)&&Object.hasOwn(airports,c));
 function save(){
@@ -54,8 +55,20 @@ function popup(name,content,button='Done'){
 }
 const attachEarth=orbit();
 const localDay=code=>code?today(code):new Date().toISOString().slice(0,10);
+// Route gaps from the opportunity study, drawn on the globe. PHL is the case study and the fallback.
+const gapOrigin=()=>covered(study,s.codes[0])?s.codes[0]:'PHL';
+function hideGaps(){if(gapView){gapView=null;gapReady=false;attachEarth.gaps(null)}}
+async function showGaps(code){
+  gapView=code;gapReady=false;render();
+  await catalogue();
+  const data=await gapsFor(code);
+  if(gapView!==code)return;
+  if(!data){hideGaps();return render()}
+  gapReady=true;attachEarth.gaps(data);render();
+}
+analysisIndex().then(i=>{study=i;if(i&&s?.page==='search'&&!dialog.open)render()});
 function render(){
-  app.className=s.page==='flight'?'detail':s.page;
+  app.className=(s.page==='flight'?'detail':s.page)+(gapView&&s.page==='search'?' gapson':'');
   const home=s.page==='search',flight=s.page==='flight';
   let page;
   if(!home){
@@ -66,7 +79,12 @@ function render(){
     v=chooseSeat(l,o.model,s.cabin,s.side,o.k);
     const stat=punctual(l,o.k,+instantInfo(l,l.departure).slice(0,2));
     page=flight?detail(s,x,o,v,stat):results(s,items,choices(x.trip.legs[0]));
-  }else page=search(s);
+  }else{
+    if(gapView&&gapView!==gapOrigin())return showGaps(gapOrigin());
+    const origin=gapOrigin(),odd=s.codes[0]&&origin!==s.codes[0];
+    page=search(s,study&&{origin,on:!!gapView,loading:!gapReady,note:odd?`${s.codes[0]} is outside the US study, so this shows PHL.`:''});
+  }
+  if(!home)hideGaps();
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
   <div class="row"><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
@@ -76,6 +94,7 @@ function render(){
     $('[data-a="results"]').disabled=!isRoute(s.codes);
     $('.preferences').ontoggle=e=>{if(e.target.isConnected)s.more=e.target.open};
   }
+  if(s.page==='results')insight($('#insight'),s.codes);
   const list=$('#routes');
   if(list){
     list.addEventListener('recompare',refresh);
@@ -275,6 +294,7 @@ root.addEventListener('click',async e=>{
   if(['aircraft','window'].includes(a))return openSeat(a);
   if(a==='daylight'){reset();s.find=false;return go('results')}
   if(a==='browse'){reset();s.find=true;return go('results')}
+  if(a==='gaps')return gapView?(hideGaps(),render()):showGaps(gapOrigin());
   if(a==='home'){
     s.find=true;
     if(s.find&&s.date<localDay(s.codes[0])){s.date=localDay(s.codes[0]);s.ret=addDays(s.date,7)}
@@ -300,6 +320,15 @@ root.addEventListener('click',async e=>{
   if(a==='selectModel'){s.type=val;s.side=null;dialog.close()}
   if(s.codes[0]&&!departure(s,s.time))s.time='07:00';
   refresh();
+});
+// A tap on a dashed route searches it.
+app.addEventListener('gap-pick',e=>{
+  const from=gapView;
+  if(!from||!Object.hasOwn(airports,e.detail))return;
+  reset();s.codes=[from,e.detail];s.find=true;hideGaps();
+  if(s.date<localDay(from)){s.date=localDay(from);if(s.ret<s.date)s.ret=addDays(s.date,7)}
+  if(!departure(s,s.time))s.time='07:00';
+  go('results');
 });
 dialog.addEventListener('click',e=>{if(e.target===dialog&&e.target!==root.activeElement)dialog.close()});
 window.addEventListener('popstate',init);

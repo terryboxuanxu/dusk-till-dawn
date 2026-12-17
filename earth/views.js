@@ -17,7 +17,16 @@ function field(s,i,l,icon){
   <b>${k?`${city(k)}<em>${k}</em>`:`<span class="muted">${i?'Choose destination':'Choose departure'}</span>`}</b></span></button>
   ${k?`<button class="erase" data-a="clear" data-i="${i}" aria-label="Clear ${l}" title="Clear ${l}">×</button>`:''}</div>`;
 }
-export function search(s){
+// The route-gap switch under the search button. gap = {origin, on, loading, note} or null before the study loads.
+function gapBox(gap){
+  if(!gap)return '';
+  const o=esc(gap.origin);
+  return `<div class="gaps${gap.on?' on':''}"><button class="gapchip" data-a="gaps" aria-pressed="${gap.on}"><span class="spark" aria-hidden="true">✦</span><span>${gap.on?'Hide route gaps':'Where should '+o+' fly next?'}</span></button>
+  ${gap.on?`<p class="gap-legend"><span><i class="solid"></i>Nonstop today</span><span><i class="dash"></i>Travellers, no nonstop</span></p>
+  <p class="gap-note">${gap.note?esc(gap.note)+' ':''}${gap.loading?'Loading the study…':'Tap a dashed route to search it.'} <a href="../analysis.html?airport=${o}">Full analysis ${I('arrow')}</a></p>`
+  :`<p class="gap-note">See which routes have the travellers for a nonstop but no flight yet. From US ticket and flight data.</p>`}</div>`;
+}
+export function search(s,gap){
   const {round,pax,cabin}=s;
   return `<section class="glass form">
   <h1>Find flights</h1>
@@ -29,6 +38,7 @@ export function search(s){
     <div class="pref">${['sunrise','city','sleep'].map((n,i)=>`<button class="chip ${n===s.pref?'on':''}" aria-pressed="${n===s.pref}" data-a="pref" data-v="${n}">${I(['sun','city','moon'][i],i?'':'sun')}${['Sunrise','City view','Sleep'][i]}${n===s.pref?I('check'):''}</button>`).join('')}</div>
 </details>
   <button class="primary" data-a="results">Search flights ${I('arrow')}</button>
+  ${gapBox(gap)}
   ${s.warn?'<p class="warning" role="alert">'+esc(s.warn)+'</p>':''}
   </section>`;
 }
@@ -44,7 +54,7 @@ const official={AA:'aa.com',DL:'delta.com',UA:'united.com',BA:'britishairways.co
 function provider(k){return official[k]?`<a href="https://www.${official[k]}/" target="_blank" rel="noopener noreferrer" class="blue">${AIRLINES[k].name} ${I('ext')}</a>`:esc(AIRLINES[k].name)}
 export function results(s,items,options){
   const t=items[0], l=t.trip.legs[0],v=t.first;
-  const head=`<section class="list"><button class="back" data-a="${s.find?'home':'browse'}">${I('back')} ${s.find?'Edit trip':'Compare routes'}</button><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${CABIN[s.cabin]} · ${s.find?(s.round?'Outbound':'One way'):fmtDur(t.trip.minutes)+' est. · Simulation'}${!s.find&&s.codes.length>2?' · '+s.codes.slice(1,-1).map((k,i)=>k+' '+fmtDur(s.waits[i])).join(' · '):''}</p>`;
+  const head=`<section class="list"><button class="back" data-a="${s.find?'home':'browse'}">${I('back')} ${s.find?'Edit trip':'Compare routes'}</button><h1>${title(s)}</h1><p class="sub">${dateText(s.date)} · ${CABIN[s.cabin]} · ${s.find?(s.round?'Outbound':'One way'):fmtDur(t.trip.minutes)+' est. · Simulation'}${!s.find&&s.codes.length>2?' · '+s.codes.slice(1,-1).map((k,i)=>k+' '+fmtDur(s.waits[i])).join(' · '):''}</p><div id="insight" class="insight" role="note" hidden></div>`;
   if(s.find)return head+`<button class="blue lightlink" data-a="daylight">${I('window')} Compare departure times ${I('arrow')}</button>
   <div id="routes"><p role="status">Finding connections…</p></div>
   <details class="directory"><summary>Airline history · ${l.origin} → ${l.destination} ${I('down')}</summary>
