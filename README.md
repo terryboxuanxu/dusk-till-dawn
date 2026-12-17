@@ -1,17 +1,17 @@
 # Dusk Till Dawn
 
-**Where should an airport fly next?** A route opportunity study for 283 US airports, built from one year of BTS ticket (DB1B Market) and flight (T-100 Domestic Segment) data, with Philadelphia (PHL) as the case study. The home page shows three findings for any airport: demand with no nonstop, nonstops that local travellers alone could fill, and markets where one airline sets the price. A short game asks you to make the planner's call, and a backtest checks the rule of thumb against routes airlines actually started. [Methods](methods.html) lists data, assumptions, checks and limits.
+**Where should an airport fly next?** A route opportunity study for 283 US airports, built from one year of BTS ticket (DB1B Market) and flight (T-100 Domestic Segment) data, with Philadelphia (PHL) as the case study. The analysis page (`analysis.html`, linked from the globe) shows three findings for any airport: demand with no nonstop, nonstops that local travellers alone could fill, and markets where one airline sets the price. A short game asks you to make the planner's call, and a backtest checks the rule of thumb against routes airlines actually started. [Methods](methods.html) lists data, assumptions, checks and limits.
 
 The analysis is SQL run with DuckDB: `analysis/sql/01_*.sql` to `07_*.sql`. Rebuild the data with `python analysis/build.py --db1b <four DB1B Market zips> --t100 <T-100 zips>` (see Methods for the downloads).
 
-The project started as a globe and window-seat planner, which is still under **Explore the globe** (`earth/`):
+The home page is the globe and window-seat planner (`earth/`):
 
 - **Find flights** compares modelled direct, one-stop and two-stop paths. Search by hub, edit layovers, sort by time or cost and expand a path for local times. Your quotes in USD stay in this tab. Historical costs are US market averages. Separate leg averages are added for an illustrative comparison only.
 - **Compare departure times** simulates the trip on the selected day. Each leg has its own aircraft, daylight and seat preview. Click the aircraft to inspect its flight deck and open the manufacturer's drawing.
 - **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. Galleys, lavatories, bars, closets and stairs follow a typical cabin layout for each type in `earth/lopa.js` and `earth/interiors.js`. Public reference links are in Layout notes. Seat rows, the seat map and window alignment all read that one layout. They are typical positions, not any one airline's monuments. Window view shows the sky and ground from the chosen seat. My seat returns to the original selection. Clicking another window selects its adjacent row.
 - **Home globe** supports drag, zoom and double-click to recenter. Clear either airport to hide all route marks. The globe uses illustrative lighting. Flight comparisons use the travel date and local time.
 
-Old `flight/` and `network/` links, and old share links to the home page, redirect to `earth/` and keep their `?flight=` route.
+Old `flight/` and `network/` links and home page share links redirect to `earth/` and keep their `?flight=` route. Home page links with `?airport=` open the analysis.
 
 Run locally from this folder:
 
@@ -19,7 +19,7 @@ Run locally from this folder:
 python -m http.server 8000
 ```
 
-then open http://localhost:8000/ for the analysis or http://localhost:8000/earth/ for the globe.
+then open http://localhost:8000/ for the globe or http://localhost:8000/analysis.html for the analysis.
 
 ## Data and scope
 

@@ -69,7 +69,7 @@ function render(){
   }else page=search(s);
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
-  <div class="row"><a class="smallbtn" href="../">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
+  <div class="row"><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
   <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
   if(!flight)attachEarth(app,s.codes);
   if(home){
