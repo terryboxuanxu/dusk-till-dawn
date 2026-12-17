@@ -94,6 +94,6 @@ export function detail(s,x,o,v,stat){
     <p class="fine">${Math.round(info.dayShare*100)}% daylight${info.daySide?' · Sun mostly on the '+info.daySide:''} · ${instantInfo(l,l.departure)} local departure</p></article>
     <article class="glass"><div class="between"><h2>${v.row}${v.letter} · ${cap(v.side)} window</h2><small>Typical layout</small></div>
     <div class="seatbody"><div class="seattext"><b class="blue">${cap(v.reason)} · ${v.score}/100</b><p>${v.reason==='city view'?'Look '+v.side+' near '+city(v.city.code)+'. Actual turns may change the view.':v.event&&v.reason===v.event.kind?'Look '+v.event.direction+' for '+v.reason+'. Weather affects visibility.':v.shade?'The opposite side gets more direct sunlight.':'Light changes along the route.'} ${v.wing?'Over the wing.':'Clear of the wing.'} Window offset ${v.offset} cm est.</p><button class="blue" data-a="side">${I('swap')} Switch to ${other.row}${other.letter} · ${cap(other.side)}</button></div>${mini(o.t.cabins[s.cabin],v)}</div>
-    <div class="actions"><button class="smallbtn" data-a="cabin">Cabin 3D</button><button class="smallbtn" data-a="window">Window view</button><button class="primary" data-a="aircraft">Seat map ${I('arrow')}</button></div></article></div>
+    <div class="actions"><button class="smallbtn" data-a="window">Window view</button><button class="primary" data-a="aircraft">Seat map ${I('arrow')}</button></div></article></div>
     <div class="facts fine">${evidence(l,o.k,o.model)}${stat?'<br>'+Math.round(stat.rate*100)+'% on time · '+stat.text:''}</div>`;
 }

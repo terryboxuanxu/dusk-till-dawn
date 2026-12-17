@@ -1,10 +1,9 @@
 import {I} from './art.js?v=2';
 import {airports,makeTrip} from './journey.js?v=3';
-import {fmtDur,city,esc,ext} from './views.js?v=7';
+import {fmtDur,city,esc,ext} from './views.js?v=8';
 import {departure,dateText} from './simulate.js?v=6';
 import {operatorsFor,AIRLINES} from './airlines.js?v=5';
 import {compare,historic,stamp} from './network.js?v=1';
-import {offers} from './offers.js?v=1';
 const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
 const display=(n,c)=>new Intl.NumberFormat('en-US',{style:'currency',currency:c}).format(n);
 const label=n=>['Nonstop','1 stop','2 stops'][n];
@@ -140,5 +139,4 @@ export async function routes(host,s,catalogue,preview,showPath){
  const slot=host.querySelector('#offers');
  slot.innerHTML=`<div class="estimate glass"><div><small>${market?'US DOT · Q1 2026':'Fares'}</small><strong>${market?usd(market)+' historical average':'Compare your quotes'}</strong>
  <small>${market?'One way per traveler · All itineraries · No live fares':'Open a route to add a price. No live fares.'}</small></div>${ext(s,'Check fares','blue')}</div>`;
- offers(slot,s,{display,esc,fmtDur});
 }
