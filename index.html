@@ -1,4 +1,140 @@
-<!doctype html><meta charset="utf-8"><script>
-// The globe is the home page. Old analysis links (?airport=XXX) go to the analysis page.
-location.replace(/[?&]airport=/.test(location.search) ? 'analysis.html' + location.search : 'earth/index.html' + location.search + (location.hash || '#earth'))
-</script><a href="earth/index.html#earth">Open map</a>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>
+  // Old links keep working: trips open the globe, ?airport= opens the analysis.
+  (function () {
+    var q = location.search, h = location.hash;
+    if (/[?&]airport=/.test(q)) location.replace('analysis.html' + q + h);
+    else if (/[?&](flight|seat|view|mode|date)=/.test(q) || /^#(earth|results|flight)\b/.test(h)) location.replace('earth/index.html' + q + (h || '#earth'));
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Where should Philadelphia fly next? · Dusk Till Dawn</title>
+  <meta name="theme-color" content="#04070d">
+  <meta name="description" content="A scroll story on one globe: where Philadelphia has travellers but no nonstop, built from a year of US ticket (DB1B) and flight (T-100) data.">
+  <meta property="og:title" content="Where should Philadelphia fly next?">
+  <meta property="og:description" content="Travellers with no nonstop, a rule of thumb for how many flights they fill, and a backtest of that rule. Public BTS data, on one globe.">
+  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/earth/assets/atlantic.webp">
+  <link rel="stylesheet" href="vendor/lenis/lenis.css">
+  <link rel="stylesheet" href="story/story.css?v=1">
+  <link rel="preload" href="earth/assets/earth-lite.webp" as="image">
+  <link rel="preload" href="analysis/data/ap/PHL.json?v=20261217" as="fetch" crossorigin>
+</head>
+<body>
+  <div id="globe" aria-hidden="true"></div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="progress" aria-hidden="true"><i></i></div>
+
+  <header class="top">
+    <a class="brand" href="./" aria-label="Dusk Till Dawn, home"><svg aria-hidden="true" viewBox="0 0 48 38" fill="none" stroke-width="2.1" stroke-linecap="round"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#ffce97"/><stop offset="1" stop-color="#ff946c"/></linearGradient></defs><path d="M10 23a14 14 0 0 1 28 0" stroke="url(#d)"/><path stroke="white" d="M2 24q22-5 44 0M9 29q15-2 30 0m-23 5h16"/></svg><span>Dusk Till Dawn</span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="./" aria-current="page">Story</a>
+      <a href="earth/index.html#earth">Globe</a>
+      <a href="analysis.html">Analysis</a>
+      <a href="methods.html">Methods</a>
+    </nav>
+  </header>
+
+  <main id="story">
+    <section class="step hero" data-step="0">
+      <div class="card">
+        <p class="kicker">A route opportunity study</p>
+        <h1 class="title">Where should Philadelphia fly next?</h1>
+        <p class="lede">A year of US airline tickets and flight schedules, told on one globe.</p>
+      </div>
+      <p class="cue" aria-hidden="true"><span>Scroll</span><i></i></p>
+    </section>
+
+    <section class="step" data-step="1">
+      <div class="card">
+        <p class="kicker">Philadelphia International · PHL</p>
+        <p class="big"><span data-count="19.3" data-dec="1" data-k="trips">19.3</span> million</p>
+        <p class="body">local trips a year start or end in Philadelphia. Local means the journey itself begins or ends here, not a change of planes.</p>
+        <p class="note">US domestic trips, <span data-k="demand">July 2024 to June 2025</span>. BTS DB1B, a 10% sample of airline tickets.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step="2">
+      <div class="card">
+        <p class="kicker blue">What airlines fly</p>
+        <h2>Nonstop from PHL to <span data-count="87" data-k="nonstops">87</span> US airports.</h2>
+        <p class="body">Each blue line is a route someone decided was worth a plane. Thicker lines carry more local travellers.</p>
+        <p class="note">At least two flights a week, <span data-k="supply">Oct 2025 to Sep 2026</span>. BTS T-100 flight records.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step="3">
+      <div class="card">
+        <p class="kicker sun">Travellers with no plane</p>
+        <h2>Every day, about <span data-k="smf-pdew">98</span> people fly between Philadelphia and Sacramento.</h2>
+        <p class="body">There is no regular nonstop. Almost all of them change planes somewhere, and they pay <span data-k="smf-fare">$324</span> on average.</p>
+      </div>
+    </section>
+
+    <section class="step" data-step="4">
+      <div class="card">
+        <p class="kicker sun">Not only Sacramento</p>
+        <h2>The ten largest markets from PHL with no nonstop.</h2>
+        <p class="body"><span data-k="gaplist">Honolulu, Santa Ana, Ontario, San Jose, Oklahoma City</span> and more. Each dashed line already has the travellers. What it lacks is a flight.</p>
+        <p class="legend"><span><i class="solid"></i>Nonstop today</span><span><i class="dash"></i>Travellers, no nonstop</span></p>
+      </div>
+    </section>
+
+    <section class="step chart-step" data-step="5">
+      <div class="card wide">
+        <p class="kicker sun">The rule of thumb</p>
+        <h2>Is 98 a day enough for a plane?</h2>
+        <div class="seats" id="seats" role="img" aria-label="A 160-seat jet with 128 seats filled, which is 80% full"></div>
+        <ol class="sum">
+          <li><b><span data-k="smf-pdew">98</span> a day × 7</b><span>= <span data-k="smf-week">687</span> travellers a week, each way</span></li>
+          <li><b>160 seats × 80% full</b><span>= 128 travellers a flight</span></li>
+          <li><b><span data-k="smf-week">687</span> ÷ 128</b><span>≈ <span data-k="smf-flights">5</span> flights a week</span></li>
+        </ol>
+        <p class="verdict">Enough for a nonstop several times a week.</p>
+        <p class="note">A planner's first check, not an airline forecast. Aircraft, crews, hubs and rivals decide the rest.</p>
+      </div>
+    </section>
+
+    <section class="step chart-step" data-step="6">
+      <div class="card wide">
+        <p class="kicker orange">When one airline sets the price</p>
+        <h2>PHL–Indianapolis costs <span data-k="ind-premium">38%</span> more than US routes of similar length.</h2>
+        <div class="chart" id="fares"></div>
+        <p class="body">Travellers pay <span data-k="ind-fare">$305</span> for <span data-k="ind-miles">588</span> miles, and <span data-k="ind-carrier">American</span> sells <span data-k="ind-share">90%</span> of the tickets.</p>
+        <p class="note">Each dot is one market from PHL. The line is the average fare by distance across <span data-k="curve-n">6,670</span> US markets.</p>
+      </div>
+    </section>
+
+    <section class="step chart-step" data-step="7">
+      <div class="card wide">
+        <p class="kicker blue">Does the rule work?</p>
+        <h2>Markets it rated daily-sized were <span data-k="lift">59</span> times as likely to get a nonstop.</h2>
+        <div class="chart" id="backtest"></div>
+        <p class="body">Every US market with no nonstop in the demand year was checked against the next year's flights. Most still have none: demand is necessary, not sufficient.</p>
+      </div>
+    </section>
+
+    <section class="step final" data-step="8">
+      <div class="card">
+        <p class="kicker">Your turn</p>
+        <h2>Philadelphia is one airport of <span data-k="airports">283</span>.</h2>
+        <p class="body">Pick any US airport to see where its travellers have no nonstop, which routes could take more flights and where one airline sets the price.</p>
+        <div class="actions">
+          <a class="button primary" href="earth/index.html#earth">Explore the globe <span aria-hidden="true">→</span></a>
+          <a class="button" href="analysis.html">Compare airports</a>
+        </div>
+        <p class="note"><a href="methods.html">How it was made</a> · Data: US DOT BTS DB1B and T-100 · Earth: NASA, Solar System Scope (CC BY 4.0) · <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md">Credits</a></p>
+      </div>
+    </section>
+  </main>
+
+  <div class="tip" id="tip" role="status" hidden></div>
+  <noscript><p class="noscript">This story needs JavaScript. The <a href="analysis.html">analysis</a> and <a href="methods.html">methods</a> pages show the same findings.</p></noscript>
+  <script src="vendor/gsap/gsap.min.js"></script>
+  <script src="vendor/gsap/ScrollTrigger.min.js"></script>
+  <script src="vendor/lenis/lenis.min.js"></script>
+  <script type="module" src="story/story.js?v=1"></script>
+</body>
+</html>

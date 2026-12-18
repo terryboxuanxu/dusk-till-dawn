@@ -1,5 +1,5 @@
 import {routes} from './compare.js?v=3';
-import {orbit} from './orbit.js?v=4';
+import {orbit} from './orbit.js?v=5';
 import {analysisIndex,covered,gapsFor,insight} from './insight.js?v=1';
 import {I,logo,stars} from './art.js?v=2';
 import {airports,makeTrip,DEFAULT_WAITS} from './journey.js?v=3';
@@ -87,7 +87,7 @@ function render(){
   if(!home)hideGaps();
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
-  <div class="row"><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
+  <div class="row"><a class="smallbtn story-link" href="../">Story</a><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
   <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
   if(!flight)attachEarth(app,s.codes);
   if(home){

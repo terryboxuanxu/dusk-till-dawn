@@ -1,10 +1,12 @@
 # Dusk Till Dawn
 
-**Where should an airport fly next?** A route opportunity study for 283 US airports, built from one year of BTS ticket (DB1B Market) and flight (T-100 Domestic Segment) data, with Philadelphia (PHL) as the case study. The analysis page (`analysis.html`, linked from the globe) shows three findings for any airport: demand with no nonstop, nonstops that local travellers alone could fill, and markets where one airline sets the price. A short game asks you to make the planner's call, and a backtest checks the rule of thumb against routes airlines actually started. [Methods](methods.html) lists data, assumptions, checks and limits.
+**Where should an airport fly next?** A route opportunity study for 283 US airports, built from one year of BTS ticket (DB1B Market) and flight (T-100 Domestic Segment) data, with Philadelphia (PHL) as the case study. The analysis page (`analysis.html`) shows three findings for any airport: demand with no nonstop, nonstops that local travellers alone could fill, and markets where one airline sets the price. A short game asks you to make the planner's call, and a backtest checks the rule of thumb against routes airlines actually started. [Methods](methods.html) lists data, assumptions, checks and limits.
+
+The home page (`index.html`) tells the PHL case as a scroll story on one globe: the camera flies to Philadelphia, today's nonstops grow out of it, the largest markets with no nonstop light up, and three small charts explain the rule of thumb, a fare premium and the backtest. `story/story.js` maps the scroll position to the globe and charts with GSAP ScrollTrigger, and Lenis smooths wheel scrolling (both in `vendor/`, see `vendor/README.md`). `story/globe.js` draws the Earth with the planner globe's shader (`earth/sphere.js`). With reduced motion on, each section shows its finished view. Old `?airport=` links open the analysis, and old trip links open the globe.
 
 The analysis is SQL run with DuckDB: `analysis/sql/01_*.sql` to `07_*.sql`. Rebuild the data with `python analysis/build.py --db1b <four DB1B Market zips> --t100 <T-100 zips>` (see Methods for the downloads).
 
-The home page is the globe and window-seat planner (`earth/`):
+The globe and window-seat planner (`earth/`, the Globe link):
 
 - **Route gaps** ("Where should PHL fly next?" under the search button) draws the study on the globe: thin lines are today's nonstops from the chosen airport, glowing dashes are the ten largest markets with travellers but no nonstop. Hover for the numbers, tap a dash to search that route. Searched routes inside the study show a one-line route insight above the results. `earth/insight.js` reads the same JSON as the analysis page.
 - **Find flights** compares modelled direct, one-stop and two-stop paths. Search by hub, edit layovers, sort by time or cost and expand a path for local times. Your quotes in USD stay in this tab. Historical costs are US market averages. Separate leg averages are added for an illustrative comparison only.
@@ -28,7 +30,7 @@ The project began with the 2026 #30DayMapChallenge. The current planner uses an 
 
 ## Verification
 
-Run `node tests/network.mjs` with Node 22.12+ for airport coverage and transfer times. With Node, Playwright, pngjs and Chrome available, run `node tests/analysis.cjs` for the analysis pages and `node tests/gaps.cjs` for route gaps on the globe, then `node tests/routes.cjs`, `node tests/planner.cjs`, `node tests/recovery.cjs` and `node tests/poster.cjs` for the globe and seat planner. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
+Run `node tests/network.mjs` with Node 22.12+ for airport coverage and transfer times. With Node, Playwright, pngjs and Chrome available, run `node tests/story.cjs` for the home page story, `node tests/analysis.cjs` for the analysis pages and `node tests/gaps.cjs` for route gaps on the globe, then `node tests/routes.cjs`, `node tests/planner.cjs`, `node tests/recovery.cjs` and `node tests/poster.cjs` for the globe and seat planner. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
 
 Created by Terry Boxuan Xu.
 
