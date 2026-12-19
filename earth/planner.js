@@ -1,5 +1,5 @@
 import {routes} from './compare.js?v=3';
-import {orbit} from './orbit.js?v=4';
+import {orbit} from './orbit.js?v=5';
 import {analysisIndex,covered,gapsFor,insight} from './insight.js?v=1';
 import {I,logo,stars} from './art.js?v=2';
 import {airports,makeTrip,DEFAULT_WAITS} from './journey.js?v=3';
@@ -10,13 +10,16 @@ import {profileSVG} from './profile.js?v=8';
 import {sheets} from './sources.js?v=1';
 import {historyFor,punctual,chooseSeat,evidence} from './guide.js?v=5';
 import {today,validDate,validTime,simulate,rank,departure,choices,instantInfo} from './simulate.js?v=6';
-import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=9';
+import {esc,city,fmtDur,search,results,detail,ext} from './views.js?v=10';
 
 const host=document.getElementById('planner'),root=host.attachShadow({mode:'open'});
 root.innerHTML='<link rel="stylesheet" href="./planner.css?v=7"><div id="app"><div class="pending" role="status">Loading your trip…</div></div><dialog class="glass" id="dialog"></dialog>';
 const $=q=>root.querySelector(q),app=$('#app'),dialog=$('dialog');
 const key='dusk.planner.1';
 let s,items=[],x,o,l,v,seatPage,rev=0,loaded,records=[],expanded=false,marker='',study,gapView=null,gapReady=false;
+// Trips start at a US airport: the study and the route gaps cover US flights only. Destinations are open.
+const US_TZ=/^(America\/(New_York|Detroit|Chicago|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Menominee|Indiana\/.*|Kentucky\/.*|North_Dakota\/.*|Puerto_Rico|St_Thomas)|Pacific\/(Honolulu|Guam|Saipan))$/;
+const usAirport=c=>US_TZ.test(airports[c]?.[3]||'');
 const allowed=(a,b,d)=>a.includes(b)?b:d, clamp=(v,n,k)=>Math.max(n,Math.min(k,Math.floor(+v||0)));
 const isRoute=a=>a&&[2,3,4].includes(a.length)&&new Set(a).size===a.length&&a.every(c=>/^[A-Z]{3}$/.test(c)&&Object.hasOwn(airports,c));
 function save(){
@@ -25,7 +28,7 @@ function save(){
 async function catalogue(){
   if(!loaded)loaded=Promise.all([
     fetch('./assets/commercial.json?v=20261213').then(r=>r.json()),
-    fetch('./assets/extra-airports.json?v=20261215').then(r=>r.json()).catch(()=>({}))
+    fetch('./assets/extra-airports.json?v=20261219').then(r=>r.json()).catch(()=>({}))
   ]).then(([main,extra])=>{
     const data={...main,...extra};
     for(const [c,pt] of Object.entries(data))if(!airports[c])airports[c]=pt;
@@ -82,12 +85,13 @@ function render(){
   }else{
     if(gapView&&gapView!==gapOrigin())return showGaps(gapOrigin());
     const origin=gapOrigin(),odd=s.codes[0]&&origin!==s.codes[0];
+    s.noSwap=!!s.codes.at(-1)&&!usAirport(s.codes.at(-1));
     page=search(s,study&&{origin,on:!!gapView,loading:!gapReady,note:odd?`${s.codes[0]} is outside the US study, so this shows PHL.`:''});
   }
   if(!home)hideGaps();
   app.innerHTML=stars+`<header>
   <button class="brand" data-a="home">${logo}Dusk Till Dawn</button>
-  <div class="row"><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
+  <div class="row"><a class="smallbtn story-link" href="../">Story</a><a class="smallbtn" href="../analysis.html">Analysis</a>${home?'':`<button class="circle" aria-label="Share" data-a="share">${I('share')}</button>`}<button class="circle" aria-label="About" data-a="about">${I('info')}</button></div></header>
   <main>${page}</main><footer>${flight?ext(s):'<button data-a="about">NASA · Solar System Scope</button>'}</footer>`;
   if(!flight)attachEarth(app,s.codes);
   if(home){
@@ -211,15 +215,16 @@ function weights(){
   };
 }
 async function airport(i){
-  popup(i?'To':'From','<input type="search" aria-label="City or airport code" id="query" placeholder="City or airport code" autocomplete="off"><div id="matches"></div>','');
+  const from=!i,hint=from?'US city or airport code':'City or airport code';
+  popup(from?'From · US airports':'To',`<input type="search" aria-label="${hint}" id="query" placeholder="${hint}" autocomplete="off"><div id="matches"></div>`,'');
   const input=$('#query'),out=$('#matches'),norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   function change(){
     const q=norm(input.value);
-    const rows=Object.entries(airports).filter(([k,a])=>!s.codes.includes(k)||s.codes[i]===k).map(([k,a])=>{
+    const rows=Object.entries(airports).filter(([k,a])=>(!s.codes.includes(k)||s.codes[i]===k)&&(!from||US_TZ.test(a[3]||''))).map(([k,a])=>{
       const c=k.toLowerCase(),n=norm(a[0]);
       return [k,c===q?0:c.startsWith(q)?1:n.startsWith(q)?2:n.includes(q)?3:norm(a[4]||'').includes(q)?4:9];
     }).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).slice(0,25);
-    out.innerHTML=rows.map(([k])=>`<button data-a="pick" data-i="${i}" data-v="${k}">${city(k)}<b>${k}</b></button>`).join('')||'<p>No matches. Try an airport code.</p>';
+    out.innerHTML=rows.map(([k])=>`<button data-a="pick" data-i="${i}" data-v="${k}">${city(k)}<b>${k}</b></button>`).join('')||`<p>No ${from?'US airport ':''}matches. Try an airport code.</p>`;
   }
   input.oninput=change;input.focus();change();
   dialog.onkeydown=e=>{
@@ -308,6 +313,7 @@ root.addEventListener('click',async e=>{
   }
   if(a==='choose'){reset();s.time=val;return go('flight')}
   if(a==='pick'){reset();s.codes[+i]=val;dialog.close()}
+  if(a==='swap'&&s.codes.at(-1)&&!usAirport(s.codes.at(-1)))return;
   if(a==='swap'||a==='return'){
     reset();s.codes.reverse();if(s.codes.length===4)s.waits.reverse();
     if(a==='return'){s.date=s.ret;s.round=false;if(!departure(s,s.time))s.time='07:00';return go('results')}

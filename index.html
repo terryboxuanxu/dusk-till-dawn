@@ -1,4 +1,184 @@
-<!doctype html><meta charset="utf-8"><script>
-// The globe is the home page. Old analysis links (?airport=XXX) go to the analysis page.
-location.replace(/[?&]airport=/.test(location.search) ? 'analysis.html' + location.search : 'earth/index.html' + location.search + (location.hash || '#earth'))
-</script><a href="earth/index.html#earth">Open map</a>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>
+  // Old links keep working: trips open the globe, ?airport= opens the analysis.
+  (function () {
+    var q = location.search, h = location.hash;
+    if (/[?&]airport=/.test(q)) location.replace('analysis.html' + q + h);
+    else if (/[?&](flight|seat|view|mode|date)=/.test(q) || /^#(earth|results|flight)\b/.test(h)) location.replace('earth/index.html' + q + (h || '#earth'));
+  })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Where should Philadelphia fly next? · Dusk Till Dawn</title>
+  <meta name="theme-color" content="#04070d">
+  <meta name="description" content="A presentation on one globe: where a US airport has travellers but no nonstop, built from a year of US ticket (DB1B) and flight (T-100) data. Pick any of 283 US airports.">
+  <meta property="og:title" content="Where should your airport fly next?">
+  <meta property="og:description" content="Travellers with no nonstop, a rule of thumb for how many flights they fill, and a backtest of that rule. Public BTS data for 283 US airports, on one globe.">
+  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/earth/assets/atlantic.webp">
+  <link rel="stylesheet" href="story/story.css?v=2">
+  <link rel="preload" href="earth/assets/earth-lite.webp" as="image">
+  <link rel="preload" href="analysis/data/index.json?v=20261217" as="fetch" crossorigin>
+</head>
+<body>
+  <div id="globe" aria-hidden="true"></div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="progress" aria-hidden="true"><i></i></div>
+
+  <header class="top">
+    <a class="brand" href="./" aria-label="Dusk Till Dawn, home"><svg aria-hidden="true" viewBox="0 0 48 38" fill="none" stroke-width="2.1" stroke-linecap="round"><defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#ffce97"/><stop offset="1" stop-color="#ff946c"/></linearGradient></defs><path d="M10 23a14 14 0 0 1 28 0" stroke="url(#d)"/><path stroke="white" d="M2 24q22-5 44 0M9 29q15-2 30 0m-23 5h16"/></svg><span>Dusk Till Dawn</span></a>
+    <div class="tools">
+      <button class="chip airport" type="button" data-act="pick" aria-haspopup="dialog" title="Pick a US airport (/)"><span class="live" aria-hidden="true"></span><b data-k="code">PHL</b><span data-k="city">Philadelphia</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      <nav class="nav" aria-label="Sections">
+        <a href="./" aria-current="page">Story</a>
+        <a href="earth/index.html#earth">Globe</a>
+        <a data-k="analysis-link" href="analysis.html">Analysis</a>
+        <a href="methods.html">Methods</a>
+      </nav>
+      <button class="chip icon" type="button" data-act="fullscreen" aria-label="Present full screen" title="Present full screen (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+
+  <main id="deck">
+    <section class="slide hero" aria-label="Title">
+      <div class="card">
+        <p class="kicker anim">A route planning study · US domestic flights</p>
+        <h1 class="title"><span class="split">Where should</span><br> <span class="w"><span><button class="pick" type="button" data-act="pick" aria-haspopup="dialog" title="Pick another US airport"><span data-k="city">Philadelphia</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></span></span> <span class="split">fly next?</span></h1>
+        <p class="lede anim">Public US airline data, one airport at a time. Click the city to try any of <span data-k="airports">283</span> US airports.</p>
+        <div class="start anim"><button class="button primary" type="button" data-act="next">Begin <span aria-hidden="true">→</span></button><span class="hint">or scroll, or press <kbd>→</kbd></span></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="The question">
+      <div class="card">
+        <p class="kicker anim">The question</p>
+        <h2 class="split">Airports compete for new nonstop routes.</h2>
+        <p class="body anim">Before an airline adds one, someone has to show that the travellers are already there, making the trip today with a connection. This study looks for them at <span data-k="city">Philadelphia</span> with public data only.</p>
+        <ol class="steps">
+          <li class="anim"><b>Demand</b><span>Where do local travellers go?</span></li>
+          <li class="anim"><b>Supply</b><span>Where do airlines fly nonstop?</span></li>
+          <li class="anim"><b>The gap</b><span>Travellers with no nonstop, and whether they could fill a plane.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Demand">
+      <div class="card">
+        <p class="kicker blue anim">1 · Demand, from airline tickets</p>
+        <p class="big anim"><span data-count="19.3" data-dec="1" data-k="trips">19.3</span> <span data-k="trips-unit">million</span></p>
+        <p class="body anim">local trips a year start or end at <span data-k="code">PHL</span>, going to <span data-k="markets">237</span> US airports. Each dot is a destination; bigger dots have more travellers.</p>
+        <p class="note anim">BTS DB1B, a 10% sample of US airline tickets, <span data-k="demand">July 2024 to June 2025</span>. Local means the journey begins or ends here, not a change of planes.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Supply">
+      <div class="card">
+        <p class="kicker blue anim">2 · Supply, from flights flown</p>
+        <h2 class="split">Nonstop to <span data-count="87" data-k="nonstops">87</span> of them.</h2>
+        <p class="body anim">Each blue line is a route airlines fly at least twice a week. Thicker lines carry more local travellers.</p>
+        <p class="note anim">BTS T-100, every US domestic flight segment, <span data-k="supply">Oct 2025 to Sep 2026</span>.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="The gap">
+      <div class="card">
+        <p class="kicker sun anim">3 · The gap</p>
+        <h2 class="split" data-k="gap-title">Every day, about 98 people fly between Philadelphia and Sacramento.</h2>
+        <p class="body anim" data-k="gap-body">There is no regular nonstop. Almost all of them change planes somewhere, and they pay $324 on average.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="The largest gaps">
+      <div class="card">
+        <p class="kicker sun anim" data-k="gaps-kicker">Not only Sacramento</p>
+        <h2 class="split" data-k="gaps-title">The ten largest markets from PHL with no nonstop.</h2>
+        <p class="body anim" data-k="gaps-body">Honolulu, Santa Ana, Ontario, San Jose, Oklahoma City and more. Each dashed line already has travellers. What it lacks is a flight.</p>
+        <p class="legend anim"><span><i class="solid"></i>Nonstop today</span><span><i class="dash"></i>Travellers, no nonstop</span></p>
+        <p class="note anim">Markets over 200 miles away with at least three travellers a day each way and under one flight a week today.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Rule of thumb">
+      <div class="card wide">
+        <p class="kicker sun anim">4 · Could they fill a plane?</p>
+        <h2 class="split" data-k="rule-title">Is 98 a day enough for a plane?</h2>
+        <p class="route anim" data-k="f-route">PHL–Sacramento · 2,458 miles</p>
+        <div class="seats anim" id="seats" role="img"></div>
+        <ol class="sum anim">
+          <li><b><span data-k="f-pdew" data-count="98">98</span> a day × 7</b><span>= <span data-k="f-week" data-count="687">687</span> travellers a week, each way</span></li>
+          <li><b><span data-k="f-seats">160</span> seats × 80% full</b><span>= <span data-k="f-per" data-count="128">128</span> travellers a flight</span></li>
+          <li><b>Travellers a week ÷ a flight</b><span>≈ <span data-k="f-flights" data-count="5.4" data-dec="1">5.4</span> flights a week</span></li>
+        </ol>
+        <div class="outcome anim"><div class="week" id="week" aria-hidden="true"></div><p class="verdict" data-k="f-verdict">Enough for a nonstop several times a week.</p></div>
+        <p class="note anim">A planner's first check, not an airline forecast. Up to 1,200 miles a 76-seat regional jet can count; over 2,500 miles, a 190-seat jet.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Fares">
+      <div class="card wide">
+        <p class="kicker orange anim" data-k="fare-kicker">5 · When one airline sets the price</p>
+        <h2 class="split" data-k="fare-title">PHL–Indianapolis costs 38% more than US routes of similar length.</h2>
+        <div class="chart anim" id="fares"></div>
+        <p class="body anim" data-k="fare-body">Travellers pay $305 for 588 miles, and American sells 90% of the tickets.</p>
+        <p class="note anim">Each dot is one market from <span data-k="code">PHL</span>; hover for details. The line is the average fare by distance across <span data-k="curve-n">6,670</span> US markets.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Backtest">
+      <div class="card wide">
+        <p class="kicker blue anim">6 · Does the rule work?</p>
+        <h2 class="split">Across the US, markets it rated daily-sized were <span data-k="lift">59</span> times as likely to get a nonstop.</h2>
+        <div class="chart anim" id="backtest"></div>
+        <p class="body anim">Every US market with no nonstop in the ticket year, checked against the next year's flights. Most still have none.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Limits">
+      <div class="card wide">
+        <p class="kicker anim">7 · What it cannot tell you</p>
+        <h2 class="split">Travellers are necessary, not sufficient.</h2>
+        <ul class="limits">
+          <li class="anim"><b>A 10% sample.</b> Small markets are noisy, so the study only flags routes with real volume.</li>
+          <li class="anim"><b>New flights create new trips.</b> A nonstop attracts people who would never connect, so demand can be higher than it looks.</li>
+          <li class="anim"><b>Airlines weigh more than demand.</b> Aircraft, crews, hub strategy and rivals decide the rest.</li>
+          <li class="anim"><b>Fares are averages.</b> They describe a market, not what any one traveller paid.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide final" aria-label="Your turn">
+      <div class="card">
+        <p class="kicker anim">Your turn</p>
+        <h2 class="split"><span data-k="city">Philadelphia</span> is one airport of <span data-k="airports">283</span>.</h2>
+        <p class="body anim">Pick another US airport and this story rebuilds itself from the same data.</p>
+        <div class="actions anim">
+          <button class="button primary" type="button" data-act="pick">Pick another airport</button>
+          <a class="button" href="earth/index.html#earth">Explore the globe</a>
+          <a class="button" data-k="analysis-link" href="analysis.html">Full analysis</a>
+        </div>
+        <p class="note anim"><a href="methods.html">How it was made</a> · Data: US DOT BTS DB1B and T-100 · Earth: NASA, Solar System Scope (CC BY 4.0) · <a href="https://github.com/terryboxuanxu/dusk-till-dawn/blob/main/CREDITS.md">Credits</a></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="dots" aria-label="Slides"></nav>
+  <div class="pager">
+    <button type="button" data-act="prev" aria-label="Previous slide"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    <p class="counter" aria-live="polite"><b>1</b> / <span>11</span></p>
+    <button type="button" class="pager-next" data-act="next" aria-label="Next slide"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+
+  <dialog class="picker" id="picker" aria-label="Pick a US airport">
+    <form method="dialog" class="picker-head"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input type="search" id="q" placeholder="US city or airport code" autocomplete="off" spellcheck="false" aria-label="US city or airport code"><button class="close" aria-label="Close">Esc</button></form>
+    <div class="picker-list" id="list" role="listbox" aria-label="US airports"></div>
+    <p class="picker-note">283 US airports with enough ticket data, busiest first. Trips are local trips a year.</p>
+  </dialog>
+
+  <div class="tip" id="tip" role="status" hidden></div>
+  <noscript><p class="noscript">This presentation needs JavaScript. The <a href="analysis.html">analysis</a> and <a href="methods.html">methods</a> pages show the same findings.</p></noscript>
+  <script src="vendor/gsap/gsap.min.js"></script>
+  <script src="vendor/gsap/Observer.min.js"></script>
+  <script type="module" src="story/story.js?v=2"></script>
+</body>
+</html>

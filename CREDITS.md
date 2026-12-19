@@ -6,6 +6,10 @@
 - US DOT Bureau of Transportation Statistics, [T-100 Domestic Segment (All Carriers)](https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=GEE&QO_fu146_anzr=Nv4%20Pn44vr45), January 2024 to September 2026. US government public data.
 - Built with [DuckDB](https://duckdb.org/) (MIT). Queries in `analysis/sql`, rebuild with `analysis/build.py`. Only aggregated airport-pair figures are published; no ticket records are republished.
 
+## Home page presentation
+
+- [GSAP](https://gsap.com) 3.15.1 core and Observer, under the [Standard "no charge" GSAP license](https://gsap.com/standard-license). Files in `vendor/gsap` are unchanged and keep their notices.
+
 ## Aircraft
 
 Manufacturer planning publications consulted 2026-12-13. These are references for facts and measurements only. No manufacturer artwork, scans or vector paths are distributed. Profile surfaces and contours are independently constructed using principal dimensions, estimated stations, family-specific curvature and original layered shading. Artwork is illustrative. Secondary details including windows, engine options, gear, cabin layout and liveries are approximate. Marks and names belong to their respective owners.

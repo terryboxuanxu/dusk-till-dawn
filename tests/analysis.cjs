@@ -39,8 +39,8 @@ const server=http.createServer((req,res)=>{
   await p.waitForFunction(()=>document.querySelector('#code').textContent==='ABE')
   assert.match(p.url(),/airport=ABE/)
   await p.goto(base+'?airport=SMF');await p.waitForURL(/analysis\.html\?airport=SMF/);await p.waitForFunction(()=>document.querySelector('#code').textContent==='SMF')
-  // the globe is the home page
-  await p.goto(base);await p.waitForURL(/earth\/index\.html/);await p.waitForSelector('a[href="../analysis.html"]')
+  // old #earth links open the globe
+  await p.goto(base+'#earth');await p.waitForURL(/earth\/index\.html/);await p.waitForSelector('a[href="../analysis.html"]')
   // old share links go to the globe
   await p.goto(base+'?flight=JFK-LHR#earth');await p.waitForURL(/earth\/index\.html\?flight=JFK-LHR#earth/)
   // methods fills its numbers
