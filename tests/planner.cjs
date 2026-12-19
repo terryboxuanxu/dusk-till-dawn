@@ -41,7 +41,11 @@ let server=http.createServer((req,res)=>{
  await ui('custom').click();await page.locator('input[name=time]').fill('18:45')
  await page.locator('#custom button').click();await ui('nose').waitFor();
  assert.match(page.url(),/time=18%3A45/)
- await ui('home').click();await ui('airport').click();await page.locator('#query').fill('DOH');await page.locator('[data-v=DOH]').click();
+ await ui('home').click();await ui('airport').click();await page.locator('#query').fill('DOH');
+ // trips start at a US airport: Doha is not offered as a departure, only as a destination
+ await page.locator('#matches p').waitFor();assert.equal(await page.locator('#matches [data-v=DOH]').count(),0);await page.locator('#dialog [data-a=close]').first().click();
+ await page.locator('[data-a="airport"]').last().click();await page.locator('#query').fill('DOH');await page.locator('[data-v=DOH]').click();
+ assert.ok(await page.locator('[data-a="swap"]').isDisabled(),'no swap to a departure outside the US');
  await ui('results').click();await ui('daylight').click();await ui('choose').click();await img('doh');
  await ui('home').click();await page.locator('.orbit').waitFor();await img('globe')
  const links=['JFK-LHR&seat=0.AA.B789-Y-32K','LHR-JFK&seat=0.BA.A388-J-9A','LAX-HND&seat=0.NH.B789-Y-32K','JFK-LAX&seat=0.B6.A21N-Y-20F','LAX-JFK&seat=0.DL.A359-J-7A','DXB-SYD&seat=0.EK.A388-Y-50K','JFK-CDG-LHR&seat=1.BA.A20N-Y-15A','BOS-ORD&seat=0.AA.B738-Y-25A']

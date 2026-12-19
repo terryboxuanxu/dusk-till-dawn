@@ -71,8 +71,8 @@ export function createGlobe(host, {reduce = false} = {}) {
   if (!paint) { host.classList.add('software'); paint = software(base) }
 
   // Camera and layers. The story timeline tweens these numbers.
-  const S = {lon: -85, lat: -32, R: 1.05, cx: .5, cy: 1.6, spin: 0, phl: 0, ns: 0, nsA: 1, smf: 0, gaps: 0, gapsA: 1, ind: 0, dim: 0};
-  const routes = {origin: null, nonstops: [], gaps: [], ind: null};
+  const S = {lon: -85, lat: -32, R: 1.05, cx: .5, cy: 1.6, spin: 0, phl: 0, dem: 0, demA: 1, ns: 0, nsA: 1, smf: 0, gaps: 0, gapsA: 1, ind: 0, dim: 0, minX: .43};
+  const routes = {origin: null, code: '', city: '', demand: [], nonstops: [], gaps: [], focus: null, ind: null};
   const camera = () => {
     const m = min(W, H);
     return {lon: S.lon + S.spin, lat: S.lat, R: S.R * m, cx: S.cx * W, cy: S.cy * H};
@@ -138,10 +138,23 @@ export function createGlobe(host, {reduce = false} = {}) {
     const o = routes.origin;
     if (!o) return;
     const ca = {cl0: cos(c.lon * rad), sl0: sin(c.lon * rad), cp: cos(c.lat * rad), sp: sin(c.lat * rad)};
-    const small = W < 768, minX = small ? 0 : W * .43;
+    const small = W < 768, minX = small ? 0 : W * S.minX;
     placed.length = 0;
     ctx.lineCap = 'round';
-    // Today's nonstops: thin blue, growing out of PHL, biggest markets first.
+    // Demand: every destination travellers fly to, as a dot sized by travellers, spreading out from the origin.
+    if (S.dem > 0 && S.demA > 0) {
+      const N = routes.demand.length;
+      routes.demand.forEach((d, i) => {
+        const g = clamp((S.dem - .6 * i / N) / .4, 0, 1);
+        if (g <= 0) return;
+        const p = project(d.v, c, ca);
+        if (!p.front) return;
+        ctx.globalAlpha = S.demA * g * (.45 + .5 * d.w);
+        dot(p.x, p.y, ((small ? .9 : 1.3) + (small ? 3.5 : 6) * d.w) * (.4 + .6 * g), '#d8ecff');
+      });
+      ctx.globalAlpha = 1;
+    }
+    // Today's nonstops: thin blue, growing out of the origin, biggest markets first.
     if (S.ns > 0 && S.nsA > 0) {
       ctx.globalAlpha = S.nsA;
       const N = routes.nonstops.length;
@@ -156,16 +169,16 @@ export function createGlobe(host, {reduce = false} = {}) {
       });
       ctx.globalAlpha = 1;
     }
-    // Fare premium: PHL–IND in the one-airline colour.
+    // Fare premium: the origin's priciest route for its distance, in orange.
     if (S.ind > 0 && routes.ind) {
       ctx.globalAlpha = min(1, S.ind * 1.5);
       ctx.strokeStyle = '#ff8a4c'; ctx.lineWidth = small ? 3 : 4; ctx.shadowColor = '#e76624'; ctx.shadowBlur = 14;
       const end = line(routes.ind.pts, c, ca, S.ind);
       ctx.stroke(); ctx.shadowBlur = 0;
-      if (end && S.ind >= .98) { dot(end.x, end.y, small ? 5 : 6, '#ffb48a', '#04070d'); label('Indianapolis · $305', end.x, end.y, {size: small ? 13 : 16, color: '#ffd7c2', dx: 12, dy: 5}) }
+      if (end && S.ind >= .98) { dot(end.x, end.y, small ? 5 : 6, '#ffb48a', '#04070d'); label(routes.ind.label, end.x, end.y, {size: small ? 13 : 16, color: '#ffd7c2', dx: 12, dy: 5, minX}) }
       ctx.globalAlpha = 1;
     }
-    // Markets with travellers and no nonstop: glowing dashes. Sacramento first, then the rest.
+    // Markets with travellers and no nonstop: glowing dashes. The largest one is drawn last, on top.
     const dash = reduce ? 0 : -(clock * 22) % 26;
     const gapLine = (r, g, hot) => {
       ctx.setLineDash(small ? [5, 6] : [8, 8]); ctx.lineDashOffset = dash;
@@ -179,7 +192,7 @@ export function createGlobe(host, {reduce = false} = {}) {
     if (S.gaps > 0 && S.gapsA > 0) {
       ctx.globalAlpha = S.gapsA;
       routes.gaps.forEach((r, i) => {
-        if (r.code === 'SMF') return;
+        if (r === routes.focus) return;
         const g = (S.gaps - .5 * i / routes.gaps.length) / .5;
         if (g <= 0) return;
         const end = gapLine(r, g, false);
@@ -187,7 +200,7 @@ export function createGlobe(host, {reduce = false} = {}) {
       });
       ctx.globalAlpha = 1;
     }
-    const smf = routes.gaps.find(r => r.code === 'SMF');
+    const smf = routes.focus;
     let smfEnd = null;
     if (smf && (S.smf > 0 || S.gaps > 0)) {
       ctx.globalAlpha = S.smf > 0 ? 1 : S.gapsA;
@@ -202,14 +215,18 @@ export function createGlobe(host, {reduce = false} = {}) {
       ctx.beginPath(); ctx.arc(O.x, O.y, (small ? 6 : 8) + pulse * (small ? 18 : 26), 0, PI * 2); ctx.strokeStyle = '#9dd2ff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.globalAlpha = S.phl;
       dot(O.x, O.y, small ? 5 : 7, '#ffffff', '#8fcbff');
-      label(S.ns > .2 || S.gaps > 0 ? 'PHL' : 'Philadelphia', O.x, O.y, {size: small ? 15 : 19, dx: 12, dy: -6});
+      label(S.ns > .2 || S.gaps > 0 || S.dem > .2 ? routes.code : routes.city, O.x, O.y, {size: small ? 15 : 19, dx: 12, dy: -6});
       ctx.globalAlpha = 1;
     }
     if (smfEnd && max(S.smf, S.gaps) >= .98) {
       ctx.globalAlpha = S.smf > 0 ? 1 : S.gapsA;
       dot(smfEnd.x, smfEnd.y, small ? 5 : 6.5, '#ffc98a', '#04070d');
-      if (S.smf > .5) label('Sacramento · 98 a day', smfEnd.x, smfEnd.y, {size: small ? 13 : 17, color: '#ffe8cc', dx: -6, dy: small ? 24 : 30, minX: small ? 0 : W * .4});
-      else label('SMF', smfEnd.x, smfEnd.y, {size: small ? 11 : 13, color: '#fff3e4', minX});
+      if (S.smf > .5) label(smf.label, smfEnd.x, smfEnd.y, {size: small ? 13 : 17, color: '#ffe8cc', dx: -6, dy: small ? 24 : 30, minX}) || label(smf.label, smfEnd.x, smfEnd.y, {size: small ? 13 : 17, color: '#ffe8cc', dx: 12, dy: -10, minX});
+      else label(smf.code, smfEnd.x, smfEnd.y, {size: small ? 11 : 13, color: '#fff3e4', minX});
+      if (S.smf > .5 && !reduce) {
+        const pulse = (clock % 2) / 2;
+        ctx.globalAlpha = 1 - pulse; ctx.beginPath(); ctx.arc(smfEnd.x, smfEnd.y, 6 + pulse * 22, 0, PI * 2); ctx.strokeStyle = '#ffc98a'; ctx.lineWidth = 2; ctx.stroke();
+      }
       ctx.globalAlpha = 1;
     }
     ctx.globalAlpha = S.gapsA;
@@ -229,7 +246,7 @@ export function createGlobe(host, {reduce = false} = {}) {
     overlay(c);
   }
 
-  // Keep the dashes moving and the PHL ring pulsing while they are on screen.
+  // Keep the dashes moving and the origin ring pulsing while they are on screen.
   let then = 0;
   function tick(now) {
     const dt = min(.05, (now - (then || now)) / 1000); then = now;
@@ -247,13 +264,18 @@ export function createGlobe(host, {reduce = false} = {}) {
 
   return {
     state: S, draw, auto, sharpen,
+    // data: {origin, city, at(code) -> {lon, lat}, markets, nonstops, gaps, focus: {code, label}, premium: {code, label}}
     routes(data) {
-      const at = c => data.places[c] && {lon: data.places[c][1], lat: data.places[c][2]};
-      routes.origin = at(data.origin);
-      const top = max(...data.nonstops.map(m => m.pdew), 1), gtop = max(...data.gaps.map(m => m.pdew), 1);
+      const at = data.at;
+      routes.origin = at(data.origin); routes.code = data.origin; routes.city = data.city;
+      const dtop = max(...data.markets.map(m => m.pdew), 1), top = max(...data.nonstops.map(m => m.pdew), 1), gtop = max(...data.gaps.map(m => m.pdew), 1);
+      const O = vec(routes.origin), far = v => -(v[0] * O[0] + v[1] * O[1] + v[2] * O[2]);
+      routes.demand = data.markets.filter(m => at(m.other)).map(m => ({v: vec(at(m.other)), w: sqrt(m.pdew / dtop)})).sort((a, b) => far(a.v) - far(b.v));
       routes.nonstops = data.nonstops.filter(m => at(m.other)).map(m => ({code: m.other, w: sqrt(m.pdew / top), pts: path(routes.origin, at(m.other))}));
       routes.gaps = data.gaps.filter(m => at(m.other)).map(m => ({code: m.other, w: sqrt(m.pdew / gtop), pts: path(routes.origin, at(m.other))}));
-      routes.ind = at(data.premium) && {pts: path(routes.origin, at(data.premium))};
+      routes.focus = data.focus && (routes.gaps.find(r => r.code === data.focus.code) || (at(data.focus.code) && {code: data.focus.code, w: 1, pts: path(routes.origin, at(data.focus.code))}));
+      if (routes.focus) routes.focus.label = data.focus.label;
+      routes.ind = data.premium && at(data.premium.code) && {pts: path(routes.origin, at(data.premium.code)), label: data.premium.label};
       draw();
     },
   };

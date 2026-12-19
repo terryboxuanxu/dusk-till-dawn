@@ -31,7 +31,7 @@ export function search(s,gap){
   return `<section class="glass form">
   <h1>Find flights</h1>
   <p class="sub">Compare routes and see the light along the way.</p>
-  <div class="box">${field(s,0,'From','take')}${field(s,s.codes.length-1,'To','land')}<button class="swap circle" aria-label="Swap airports" data-a="swap">${I('swap')}</button></div>
+  <div class="box">${field(s,0,'From','take')}${field(s,s.codes.length-1,'To','land')}<button class="swap circle" aria-label="Swap airports" data-a="swap"${s.noSwap?' disabled title="Trips start at a US airport"':''}>${I('swap')}</button></div>
   ${s.codes.length>2?'<button class="blue" data-a="direct">Via '+s.codes.slice(1,-1).join(' · ')+' × Remove stops</button>':''}
   <div class="box trip-info"><button class="field" data-a="dates">${I('date')}<span><small>${round?'Round trip':'One way'} · ${pax} traveler${pax>1?'s':''} · ${CABIN[cabin]}</small><b>${dateText(s.date)}${round?' – '+dateText(s.ret):''}</b></span><span class="space"></span>${I('down')}</button></div>
   <details class="preferences" ${s.more?'open':''}><summary>${I('sliders')} Window preference <span class="space"></span><b>${s.pref==='city'?'City view':cap(s.pref)}</b>${I('down')}</summary>
