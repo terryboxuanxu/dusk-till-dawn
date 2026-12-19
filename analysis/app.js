@@ -251,8 +251,7 @@ function answer(yes) {
   answers.push(ok);
   $('#reveal').innerHTML = `<div class="verdict"><p><b class="${ok ? 'mark-ok' : 'mark-no'}">${ok ? '✓ Matches the data.' : '✕ The data says otherwise.'}</b> ${explain(c)}</p>
     <p style="margin-top:8px"><b>A year later:</b> ${nextYear(m)}</p>
-    <p style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px"><button class="btn primary" data-a="next">${answers.length < deck.length ? 'Next market' : 'See my score'}</button>
-    <a class="btn" style="display:inline-flex;align-items:center" href="earth/index.html?flight=${code}-${m.other}#earth">See the sunset side on the globe →</a></p></div>`;
+    <p style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px"><button class="btn primary" data-a="next">${answers.length < deck.length ? 'Next market' : 'See my score'}</button></p></div>`;
   document.querySelectorAll('#game [data-a="yes"],#game [data-a="no"]').forEach(b => b.disabled = true);
 }
 $('#game').addEventListener('click', e => {
