@@ -2,7 +2,7 @@
 // view and the charts play as each slide arrives. Every number comes from the same JSON as the
 // analysis page, for any of the 283 US airports in the study (PHL by default, ?origin=CODE to share).
 // GSAP tweens the globe, text and charts; GSAP Observer turns touch swipes into slide changes.
-import {createGlobe} from './globe.js?v=2';
+import {createGlobe} from './globe.js?v=3';
 
 const {gsap, Observer} = window;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -180,13 +180,15 @@ function showTip(markup, x, y) {
 const hideTip = () => { tip.hidden = true };
 
 // The cabin, drawn to scale: 76 seats four across, 160 or 190 six across, filling to 80%.
+// Seats sit inside the hull with room for the rounded tail (left) and nose (right).
 function seats(el, n) {
-  const across = n <= 100 ? 4 : 6, rows = Math.ceil(n / across), s = 9, g = 3, aisle = 8;
-  const len = r => r * (s + g) + 34, W = len(rows), H = across * (s + g) + aisle + 8, full = len(Math.ceil(190 / 6));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:${(W / full * 100).toFixed(1)}%" aria-hidden="true"><path class="hull" d="M4 ${H / 2}Q4 3 22 3H${W - 30}Q${W - 2} 3 ${W - 2} ${H / 2}Q${W - 2} ${H - 3} ${W - 30} ${H - 3}H22Q4 ${H - 3} 4 ${H / 2}Z"/>`;
+  const across = n <= 100 ? 4 : 6, rows = Math.ceil(n / across), s = 9, g = 3, aisle = 8, tail = 30, nose = 40, padY = 9;
+  const len = r => tail + r * (s + g) - g + nose, W = len(rows), H = padY * 2 + across * (s + g) - g + aisle, full = len(Math.ceil(190 / 6));
+  const r0 = H / 2;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:${(W / full * 100).toFixed(1)}%" aria-hidden="true"><path class="hull" d="M${r0} 1H${W - nose}C${W - 8} 1 ${W - 1} ${H * .3} ${W - 1} ${r0}C${W - 1} ${H * .7} ${W - 8} ${H - 1} ${W - nose} ${H - 1}H${r0}A${r0 - 1} ${r0 - 1} 0 0 1 ${r0} 1Z"/>`;
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / across), c = i % across;
-    svg += `<rect class="seat" x="${W - 26 - (r + 1) * (s + g)}" y="${4 + c * (s + g) + (c >= across / 2 ? aisle : 0)}" width="${s}" height="${s}" rx="2.5"/>`;
+    svg += `<rect class="seat" x="${W - nose - (r + 1) * (s + g) + g}" y="${padY + c * (s + g) + (c >= across / 2 ? aisle : 0)}" width="${s}" height="${s}" rx="2.5"/>`;
   }
   const fillTo = Math.round(n * idx.assumptions.load_factor);
   el.innerHTML = svg + `</svg><p class="seatcount"><b data-seat>0</b> of ${n} seats filled</p>`;
@@ -531,14 +533,16 @@ function apply(model) {
 /* ---------- Input ---------- */
 // One wheel gesture moves one slide. A gesture ends after 220 ms with no wheel events, so a
 // trackpad's momentum tail cannot turn a second slide; a gesture that starts mid-transition is ignored.
-let gesture = 0, used = -1, lastWheel = 0, acc = 0;
+let gesture = 0, used = -1, lastWheel = 0, lastSize = 0, acc = 0;
 addEventListener('wheel', e => {
   if (dlg.open || html.classList.contains('failed')) return;
   e.preventDefault();
-  const now = performance.now();
-  if (now - lastWheel > 220) { gesture++; acc = 0; if (busy) used = gesture }
-  lastWheel = now;
-  acc += (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode === 1 ? 30 : 1);
+  const now = e.timeStamp || performance.now(), d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode === 1 ? 30 : 1);
+  // A pause starts a new gesture, unless the wheel is still fading out (momentum after a stall).
+  const fading = now - lastWheel < 700 && Math.abs(d) <= lastSize * 1.15;
+  if (now - lastWheel > 220 && !fading) { gesture++; acc = 0; if (busy) used = gesture }
+  lastWheel = now; lastSize = Math.abs(d);
+  acc += d;
   if (used === gesture || busy || Math.abs(acc) < 24) return;
   used = gesture;
   acc > 0 ? next() : prev();

@@ -65,12 +65,13 @@ html.js .slide .card{opacity:0}
 .kicker{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin-bottom:16px}
 .kicker.blue{color:var(--blue)}.kicker.sun{color:var(--sun)}.kicker.orange{color:var(--orange)}
 h2{font-size:clamp(30px,3.2vw,50px);line-height:1.08;margin-bottom:18px}
-.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
+/* word masks: room below and to the right so descenders (g, y, p) and overhangs are not cut */
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .12em .26em 0;margin:0 -.12em -.26em 0}
 .w>span{display:inline-block;will-change:transform}
 .body{color:var(--ink-2);font-size:clamp(17px,1.25vw,20px);line-height:1.5}
 .note{color:var(--muted);font-size:13px;margin-top:18px;line-height:1.5}
 .note a{color:var(--ink-2);text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:3px}
-.big{white-space:nowrap;font-family:var(--display);font-weight:700;font-size:clamp(52px,6vw,96px);line-height:.95;letter-spacing:-.055em;margin-bottom:16px;background:linear-gradient(180deg,#fff 30%,#a9d2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big{padding-bottom:.08em;white-space:nowrap;font-family:var(--display);font-weight:700;font-size:clamp(52px,6vw,96px);line-height:.95;letter-spacing:-.055em;margin-bottom:16px;background:linear-gradient(180deg,#fff 30%,#a9d2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 [data-count]{font-variant-numeric:tabular-nums}
 
 /* title slide: the question over the rising planet */
