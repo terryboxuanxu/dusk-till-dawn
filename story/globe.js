@@ -5,14 +5,32 @@ import {vertex,frag,cpu} from '../earth/sphere.js?v=1';
 
 const rad = Math.PI / 180, {sin, cos, sqrt, max, min, abs, PI} = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
+// Same look as the planner globe, but with full-resolution maps once they arrive: 4K day, night
+// and cloud maps for the world and an 8K day map (113 pixels a degree) plus a 4K night map for the
+// lower 48, blended in with a soft edge. Until then it reads the small packed atlas.
+const US = [-132, 20, -60, 56];
 const shader = frag
-  .replace('uniform vec3 view;', 'uniform vec3 view;uniform vec4 shape;')
-  .replace('vec2 p=pos*1.2/view.z;', 'vec2 p=pos*shape.xy-shape.zw;');
+  .replace('uniform vec3 view;', 'uniform vec3 view;uniform vec4 shape;uniform float hd;uniform sampler2D dayW,nightW,cloud,dayU,nightU;')
+  .replace('vec2 p=pos*1.2/view.z;', 'vec2 p=pos*shape.xy-shape.zw;')
+  .replace('vec3 day=texture2D(atlas,vec2(u,v/3.)).rgb*255.;\n  vec3 night=texture2D(atlas,vec2(u,(1.+v)/3.)).rgb*255.;\n  vec2 atm=texture2D(atlas,vec2(u,(2.+v)/3.)).rg;',
+    `vec3 day,night;vec2 atm;
+  if(hd>.5){
+   vec2 g=vec2(u,v),q=vec2((u*360.-180.-(${US[0]}.))/${US[2] - US[0]}.,(90.-v*180.-(${US[3]}.))/(${US[1] - US[3]}.));
+   float w=smoothstep(0.,.025,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));
+   q=clamp(q,0.,1.);
+   day=mix(texture2D(dayW,g).rgb,texture2D(dayU,q).rgb,w)*255.;
+   night=mix(texture2D(nightW,g).rgb,texture2D(nightU,q).rgb,w)*255.;
+   atm=texture2D(cloud,g).rg;
+  }else{
+   day=texture2D(atlas,vec2(u,v/3.)).rgb*255.;
+   night=texture2D(atlas,vec2(u,(1.+v)/3.)).rgb*255.;
+   atm=texture2D(atlas,vec2(u,(2.+v)/3.)).rg;
+  }`);
 const asset = name => new URL('../earth/assets/' + name, import.meta.url).href;
 
-function webgl(canvas) {
+function webgl(canvas, onSharp) {
   const gl = canvas.getContext('webgl', {alpha: true, premultipliedAlpha: false, depth: false, antialias: false});
-  if (!gl || !shader.includes('shape.xy')) return null;
+  if (!gl || !shader.includes('texture2D(dayU,q)')) return null;
   const program = gl.createProgram();
   for (const [kind, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, shader]]) {
     const s = gl.createShader(kind); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(program, s);
@@ -23,20 +41,52 @@ function webgl(canvas) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const xy = gl.getAttribLocation(program, 'xy'); gl.enableVertexAttribArray(xy); gl.vertexAttribPointer(xy, 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  for (const k of [gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_S]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-  const view = gl.getUniformLocation(program, 'view'), shape = gl.getUniformLocation(program, 'shape');
-  let last;
-  return (img, lon, lat, W, H, cx, cy, R, k) => {
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  // One texture unit per map. Full maps are mipmapped so they stay crisp, not grainy, when zoomed out.
+  const units = {atlas: 0, dayW: 1, nightW: 2, cloud: 3, dayU: 4, nightU: 5}, tex = {};
+  for (const [name, unit] of Object.entries(units)) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    tex[name] = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex[name]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, name === 'dayU' || name === 'nightU' || name === 'atlas' ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+    gl.uniform1i(gl.getUniformLocation(program, name), unit);
+  }
+  const upload = (name, img) => {
+    gl.activeTexture(gl.TEXTURE0 + units[name]);
+    gl.bindTexture(gl.TEXTURE_2D, tex[name]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    if (name !== 'atlas') {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    }
+  };
+  const view = gl.getUniformLocation(program, 'view'), shape = gl.getUniformLocation(program, 'shape'), hdOn = gl.getUniformLocation(program, 'hd');
+  let last, ready = 0;
+  // Load the full maps one after another, the lower 48 first since every slide looks at it.
+  const sharp = async () => {
+    if (navigator.connection?.saveData || maxSize < 4096) return;
+    const files = [['dayU', maxSize >= 8192 ? 'hd/day-us.webp' : 'hd/day-us-4k.webp'], ['nightU', 'hd/night-us.webp'], ['dayW', 'hd/day-world.webp'], ['nightW', 'hd/night-world.webp'], ['cloud', 'hd/clouds.webp']];
+    const images = await Promise.all(files.map(([, f]) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = asset(f) })));
+    files.forEach(([name], i) => upload(name, images[i]));
+    ready = 1;
+    onSharp();
+  };
+  return Object.assign((img, lon, lat, W, H, cx, cy, R, k) => {
     const w = Math.round(W * k), h = Math.round(H * k);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-    if (last !== img) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); last = img }
+    if (last !== img) { upload('atlas', img); last = img }
     gl.viewport(0, 0, w, h);
     gl.uniform3f(view, lon * rad, lat * rad, 1);
     gl.uniform4f(shape, W / 2 / R, H / 2 / R, (cx - W / 2) / R, (H / 2 - cy) / R);
+    gl.uniform1f(hdOn, ready);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
+  }, {sharp: () => sharp().catch(() => {})});
 }
 
 // Without WebGL: the planner's software renderer on a square canvas placed under the globe.
@@ -67,7 +117,7 @@ export function createGlobe(host, {reduce = false} = {}) {
   base.className = 'globe-base'; over.className = 'globe-over';
   host.append(base, over);
   const ctx = over.getContext('2d');
-  let paint = webgl(base), img, W = 0, H = 0, k = 1, frame = 0, clock = 0, hiRes = false;
+  let paint = webgl(base, () => draw()), img, W = 0, H = 0, k = 1, frame = 0, clock = 0, hiRes = false;
   if (!paint) { host.classList.add('software'); paint = software(base) }
 
   // Camera and layers. The story timeline tweens these numbers.
@@ -84,12 +134,13 @@ export function createGlobe(host, {reduce = false} = {}) {
     image.src = asset(name);
   }
   load('earth-lite.webp');
-  const sharpen = () => { if (!hiRes && !navigator.connection?.saveData && innerWidth >= 768) { hiRes = true; load('earth-map.webp') } };
-  setTimeout(sharpen, 1200);
+  // WebGL: full-resolution maps; the software fallback only gets the larger atlas.
+  const sharpen = () => { if (hiRes) return; hiRes = true; if (paint.sharp) paint.sharp(); else if (!navigator.connection?.saveData) load('earth-map.webp') };
+  setTimeout(sharpen, 600);
 
   function size() {
     W = host.clientWidth; H = host.clientHeight;
-    k = min(devicePixelRatio || 1, innerWidth < 768 ? 1.75 : 2, 2600 / max(W, H, 1));
+    k = min(devicePixelRatio || 1, 2, 3840 / max(W, H, 1));
     over.width = Math.round(W * k); over.height = Math.round(H * k);
     draw();
   }
