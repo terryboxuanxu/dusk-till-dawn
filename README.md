@@ -6,7 +6,7 @@ The home page (`index.html`) is a desktop presentation on one globe, for any of 
 
 The analysis is SQL run with DuckDB: `analysis/sql/01_*.sql` to `07_*.sql`. Rebuild the data with `python analysis/build.py --db1b <four DB1B Market zips> --t100 <T-100 zips>` (see Methods for the downloads).
 
-The globe and window-seat planner (`earth/`, the Globe link):
+The earlier globe and window-seat planner (`earth/`) is no longer in the navigation; old trip and share links still open it:
 
 - **Route gaps** ("Where should PHL fly next?" under the search button) draws the study on the globe: thin lines are today's nonstops from the chosen airport, glowing dashes are the ten largest markets with travellers but no nonstop. Hover for the numbers, tap a dash to search that route. Searched routes inside the study show a one-line route insight above the results. `earth/insight.js` reads the same JSON as the analysis page.
 - **Find flights** compares modelled direct, one-stop and two-stop paths. Trips start at a US airport; destinations are open, and the return leg still works. Search by hub, edit layovers, sort by time or cost and expand a path for local times. Your quotes in USD stay in this tab. Historical costs are US market averages. Separate leg averages are added for an illustrative comparison only.
@@ -22,7 +22,7 @@ Run locally from this folder:
 python -m http.server 8000
 ```
 
-then open http://localhost:8000/ for the globe or http://localhost:8000/analysis.html for the analysis.
+then open http://localhost:8000/ for the presentation or http://localhost:8000/analysis.html for the analysis.
 
 ## Data and scope
 
