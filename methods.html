@@ -6,6 +6,16 @@
   <title>Methods · Where should PHL fly next? · Dusk Till Dawn</title>
   <meta name="theme-color" content="#04070d">
   <meta name="description" content="Data, definitions, assumptions, validation and limits of the Dusk Till Dawn route opportunity study.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dusk Till Dawn">
+  <meta property="og:url" content="https://terryboxuanxu.github.io/dusk-till-dawn/methods.html">
+  <meta property="og:title" content="How the route opportunity study works">
+  <meta property="og:description" content="Data, definitions, assumptions, validation and limits of a route opportunity study for 283 US airports, from public BTS data.">
+  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/media/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The answer slide: three nonstops Philadelphia should pitch to airlines, to Sacramento, Honolulu and Santa Ana, drawn on a globe.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="analysis/style.css?v=2">
 </head>
 <body>
@@ -36,13 +46,14 @@
 
       <h2>Definitions</h2>
       <ul>
-        <li><b>Market.</b> An airport pair, such as PHL–SMF, counted in both directions. DB1B records each one-way trip from where a traveller starts to where they stop, however many connections it took, so a market is true origin and destination demand, not traffic on one flight.</li>
+        <li><b>Market.</b> An airport pair, such as PHL–SMF, counted in both directions. DB1B records each one-way trip from where a traveler starts to where they stop, however many connections it took, so a market is true origin and destination demand, not traffic on one flight.</li>
         <li><b>Passengers a day each way (PDEW).</b> DB1B passengers × 10 (for the 10% sample) ÷ 365 ÷ 2. The airline industry's usual unit for sizing a route.</li>
         <li><b>Flew nonstop.</b> Share of those passengers whose trip had one flight coupon.</li>
         <li><b>Average fare.</b> Passenger-weighted DB1B fare. Bulk (tour package) fares and fares under $25 or over $3,000 are dropped. All cabins are mixed together.</li>
+        <li><b>Ticket spend a year.</b> PDEW × 2 × 365 × the average fare: the size of a market in what travelers paid for tickets. It is not airline revenue or profit.</li>
         <li><b>Fare against the US curve.</b> A regression of ln(fare) on ln(distance) over every US market with at least 10 PDEW: <span data-k="curve">ln(fare) = α + β ln(miles)</span>. A market's fare index is its fare divided by the curve at its distance, so +50% means half again what a typical market that long pays. Distance explains only part of fare, so read the index as a flag, not a price model.</li>
         <li><b>Nonstop service.</b> From T-100, scheduled passenger flights (service class F). <i>None</i> is under one flight a week each way, <i>limited</i> is one to six, <i>daily</i> is seven or more.</li>
-        <li><b>Local demand against seats.</b> PDEW ÷ nonstop seats a day each way. Above 80% means local travellers alone would fill the flights before anyone connects.</li>
+        <li><b>Local demand against seats.</b> PDEW ÷ nonstop seats a day each way. Above 80% means local travelers alone would fill the flights before anyone connects.</li>
       </ul>
 
       <h2>Rule of thumb</h2>

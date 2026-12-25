@@ -7,7 +7,9 @@ const rad = Math.PI / 180, {sin, cos, sqrt, max, min, abs, PI} = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
 // Same look as the planner globe, but with full-resolution maps once they arrive: 4K day, night
 // and cloud maps for the world and an 8K day map (113 pixels a degree) plus a 4K night map for the
-// lower 48, blended in with a soft edge. Until then it reads the small packed atlas.
+// lower 48, blended in with a soft edge. Until then it reads the small packed atlas. Phones and
+// tablets get a lighter set (a 4K lower 48 and 2K world, night and cloud maps, about a quarter of
+// the graphics memory), since the full set can crash a phone's browser tab.
 const US = [-132, 20, -60, 56];
 const shader = frag
   .replace('uniform vec3 view;', 'uniform vec3 view;uniform vec4 shape;uniform float hd;uniform sampler2D dayW,nightW,cloud,dayU,nightU;')
@@ -43,6 +45,7 @@ function webgl(canvas, onSharp) {
   const xy = gl.getAttribLocation(program, 'xy'); gl.enableVertexAttribArray(xy); gl.vertexAttribPointer(xy, 2, gl.FLOAT, false, 0, 0);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const light = matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4;
   // One texture unit per map. Full maps are mipmapped so they stay crisp, not grainy, when zoomed out.
   const units = {atlas: 0, dayW: 1, nightW: 2, cloud: 3, dayU: 4, nightU: 5}, tex = {};
   for (const [name, unit] of Object.entries(units)) {
@@ -68,12 +71,18 @@ function webgl(canvas, onSharp) {
   };
   const view = gl.getUniformLocation(program, 'view'), shape = gl.getUniformLocation(program, 'shape'), hdOn = gl.getUniformLocation(program, 'hd');
   let last, ready = 0;
-  // Load the full maps one after another, the lower 48 first since every slide looks at it.
+  // Each map goes to the graphics card as soon as it arrives, rather than holding all five decoded
+  // images until the last one loads; the shader switches to them once all five are in.
   const sharp = async () => {
     if (navigator.connection?.saveData || maxSize < 4096) return;
-    const files = [['dayU', maxSize >= 8192 ? 'hd/day-us.webp' : 'hd/day-us-4k.webp'], ['nightU', 'hd/night-us.webp'], ['dayW', 'hd/day-world.webp'], ['nightW', 'hd/night-world.webp'], ['cloud', 'hd/clouds.webp']];
-    const images = await Promise.all(files.map(([, f]) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = asset(f) })));
-    files.forEach(([name], i) => upload(name, images[i]));
+    const files = light
+      ? [['dayU', 'hd/day-us-4k.webp'], ['nightU', 'hd/2k/night-us.webp'], ['dayW', 'hd/2k/day-world.webp'], ['nightW', 'hd/2k/night-world.webp'], ['cloud', 'hd/2k/clouds.webp']]
+      : [['dayU', maxSize >= 8192 ? 'hd/day-us.webp' : 'hd/day-us-4k.webp'], ['nightU', 'hd/night-us.webp'], ['dayW', 'hd/day-world.webp'], ['nightW', 'hd/night-world.webp'], ['cloud', 'hd/clouds.webp']];
+    await Promise.all(files.map(([name, f]) => new Promise((ok, no) => {
+      const i = new Image(); i.decoding = 'async';
+      i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => { upload(name, i); ok() });
+      i.onerror = no; i.src = asset(f);
+    })));
     ready = 1;
     onSharp();
   };
@@ -121,8 +130,8 @@ export function createGlobe(host, {reduce = false} = {}) {
   if (!paint) { host.classList.add('software'); paint = software(base) }
 
   // Camera and layers. The story timeline tweens these numbers.
-  const S = {lon: -85, lat: -32, R: 1.05, cx: .5, cy: 1.6, spin: 0, phl: 0, dem: 0, demA: 1, ns: 0, nsA: 1, smf: 0, gaps: 0, gapsA: 1, ind: 0, dim: 0, minX: .43};
-  const routes = {origin: null, code: '', city: '', demand: [], nonstops: [], gaps: [], focus: null, ind: null};
+  const S = {lon: -85, lat: -32, R: 1.05, cx: .5, cy: 1.6, spin: 0, phl: 0, dem: 0, demA: 1, ns: 0, nsA: 1, smf: 0, gaps: 0, gapsA: 1, ind: 0, pick: 0, dim: 0, minX: .43};
+  const routes = {origin: null, code: '', city: '', demand: [], nonstops: [], gaps: [], focus: null, ind: null, picks: []};
   const camera = () => {
     const m = min(W, H);
     return {lon: S.lon + S.spin, lat: S.lat, R: S.R * m, cx: S.cx * W, cy: S.cy * H};
@@ -192,7 +201,7 @@ export function createGlobe(host, {reduce = false} = {}) {
     const small = W < 768, minX = small ? 0 : W * S.minX;
     placed.length = 0;
     ctx.lineCap = 'round';
-    // Demand: every destination travellers fly to, as a dot sized by travellers, spreading out from the origin.
+    // Demand: every destination travelers fly to, as a dot sized by travelers, spreading out from the origin.
     if (S.dem > 0 && S.demA > 0) {
       const N = routes.demand.length;
       routes.demand.forEach((d, i) => {
@@ -229,7 +238,7 @@ export function createGlobe(host, {reduce = false} = {}) {
       if (end && S.ind >= .98) { dot(end.x, end.y, small ? 5 : 6, '#ffb48a', '#04070d'); label(routes.ind.label, end.x, end.y, {size: small ? 13 : 16, color: '#ffd7c2', dx: 12, dy: 5, minX}) }
       ctx.globalAlpha = 1;
     }
-    // Markets with travellers and no nonstop: glowing dashes. The largest one is drawn last, on top.
+    // Markets with travelers and no nonstop: glowing dashes. The largest one is drawn last, on top.
     const dash = reduce ? 0 : -(clock * 22) % 26;
     const gapLine = (r, g, hot) => {
       ctx.setLineDash(small ? [5, 6] : [8, 8]); ctx.lineDashOffset = dash;
@@ -258,6 +267,19 @@ export function createGlobe(host, {reduce = false} = {}) {
       smfEnd = gapLine(smf, max(S.smf, S.gaps), S.smf > .5);
       ctx.globalAlpha = 1;
     }
+    // The answer: the strongest cases for a new nonstop, drawn one after another. Markets that are
+    // not ready yet (shown only when fewer than three are) are fainter.
+    const pickEnds = [];
+    if (S.pick > 0) {
+      routes.picks.forEach((r, i) => {
+        const g = (S.pick - .22 * i) / .56;
+        if (g <= 0) return;
+        ctx.globalAlpha = r.ready ? 1 : .5;
+        const end = gapLine(r, min(g, 1), r.ready);
+        if (end && g >= 1) pickEnds.push([r, end]);
+      });
+      ctx.globalAlpha = 1;
+    }
     // Origin, then labels with the most important first so they win any overlap.
     const O = project(vec(o), c, ca);
     if (O.front && S.phl > 0) {
@@ -266,7 +288,8 @@ export function createGlobe(host, {reduce = false} = {}) {
       ctx.beginPath(); ctx.arc(O.x, O.y, (small ? 6 : 8) + pulse * (small ? 18 : 26), 0, PI * 2); ctx.strokeStyle = '#9dd2ff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.globalAlpha = S.phl;
       dot(O.x, O.y, small ? 5 : 7, '#ffffff', '#8fcbff');
-      label(S.ns > .2 || S.gaps > 0 || S.dem > .2 ? routes.code : routes.city, O.x, O.y, {size: small ? 15 : 19, dx: 12, dy: -6});
+      const name = S.ns > .2 || S.gaps > 0 || S.dem > .2 ? routes.code : routes.city, lo = {size: small ? 15 : 19, dx: 12, dy: -6};
+      label(name, O.x, O.y, lo) || label(name, O.x, O.y, {...lo, align: 'right'});
       ctx.globalAlpha = 1;
     }
     if (smfEnd && max(S.smf, S.gaps) >= .98) {
@@ -279,6 +302,12 @@ export function createGlobe(host, {reduce = false} = {}) {
         ctx.globalAlpha = 1 - pulse; ctx.beginPath(); ctx.arc(smfEnd.x, smfEnd.y, 6 + pulse * 22, 0, PI * 2); ctx.strokeStyle = '#ffc98a'; ctx.lineWidth = 2; ctx.stroke();
       }
       ctx.globalAlpha = 1;
+    }
+    for (const [r, p] of pickEnds) {
+      ctx.globalAlpha = r.ready ? 1 : .7;
+      dot(p.x, p.y, small ? 5 : 6.5, '#ffc98a', '#04070d');
+      const opt = {size: small ? 13 : 16, color: '#ffe8cc', dy: 5, minX};
+      label(r.label, p.x, p.y, {...opt, dx: 12}) || label(r.label, p.x, p.y, {...opt, dx: 12, align: 'right'}) || label(r.label, p.x, p.y, {...opt, dx: -8, dy: small ? 22 : 26});
     }
     ctx.globalAlpha = S.gapsA;
     for (const [r, p] of ends) { dot(p.x, p.y, small ? 3.4 : 4.6, '#ffc98a', '#04070d'); label(r.code, p.x, p.y, {size: small ? 11 : 13, color: '#fff3e4', minX}) }
@@ -302,7 +331,7 @@ export function createGlobe(host, {reduce = false} = {}) {
   function tick(now) {
     const dt = min(.05, (now - (then || now)) / 1000); then = now;
     clock += dt;
-    if (!reduce && !document.hidden && (S.gaps > 0 || S.smf > 0 || S.phl > 0 || auto.on)) {
+    if (!reduce && !document.hidden && (S.gaps > 0 || S.smf > 0 || S.pick > 0 || S.phl > 0 || auto.on)) {
       if (auto.on) S.spin = ((S.spin + dt * auto.speed + 180) % 360) - 180;
       render();
     }
@@ -315,7 +344,8 @@ export function createGlobe(host, {reduce = false} = {}) {
 
   return {
     state: S, draw, auto, sharpen,
-    // data: {origin, city, at(code) -> {lon, lat}, markets, nonstops, gaps, focus: {code, label}, premium: {code, label}}
+    // data: {origin, city, at(code) -> {lon, lat}, markets, nonstops, gaps, focus: {code, label}, premium: {code, label},
+    //        picks: [{code, label, ready}]}
     routes(data) {
       const at = data.at;
       routes.origin = at(data.origin); routes.code = data.origin; routes.city = data.city;
@@ -327,6 +357,7 @@ export function createGlobe(host, {reduce = false} = {}) {
       routes.focus = data.focus && (routes.gaps.find(r => r.code === data.focus.code) || (at(data.focus.code) && {code: data.focus.code, w: 1, pts: path(routes.origin, at(data.focus.code))}));
       if (routes.focus) routes.focus.label = data.focus.label;
       routes.ind = data.premium && at(data.premium.code) && {pts: path(routes.origin, at(data.premium.code)), label: data.premium.label};
+      routes.picks = (data.picks || []).filter(p => at(p.code)).map(p => ({...p, w: .45, pts: path(routes.origin, at(p.code))}));
       draw();
     },
   };
