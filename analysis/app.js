@@ -75,6 +75,9 @@ const small = () => innerWidth < 600;
 function unserved() {
   return M.filter(m => m.status_study === 'none' && m.miles >= 200).sort((a, b) => b.pdew - a.pdew);
 }
+// No nonstop today and enough travelers for one several times a week or more: the same set the
+// presentation's answer slide ranks.
+const ready = () => M.filter(m => m.status_now === 'none' && m.miles >= 200 && LAUNCH.has(m.verdict));
 function chart1() {
   const el = $('#c1'), list = unserved().slice(0, small() ? 8 : 10);
   $('#l1').innerHTML = ['daily mainline', 'daily regional jet', 'several a week', 'weekly or seasonal', 'not yet']
@@ -129,7 +132,7 @@ function chart2() {
   el.innerHTML = s + '</svg>';
   bindTips(el, list, m => marketTip(m) + row('Seats a day each way', n0.format(m.seats_study)) + row('Local demand / seats', pct(m.fill)));
   const t = list[0], grew = list.filter(m => m.weekly_now > m.weekly_study * 1.25 && m.weekly_now - m.weekly_study >= 1);
-  $('#t2').innerHTML = `On <b>${esc(place(t.other))}</b>, local travellers alone came to ${pct(t.fill)} of the nonstop seats (${n0.format(t.pdew)} a day each way against ${n0.format(t.seats_study)} seats), before counting anyone connecting.` +
+  $('#t2').innerHTML = `On <b>${esc(place(t.other))}</b>, local travelers alone came to ${pct(t.fill)} of the nonstop seats (${n0.format(t.pdew)} a day each way against ${n0.format(t.seats_study)} seats), before counting anyone connecting.` +
     (grew.length ? ` Airlines have since added flights to <b>${grew.slice(0, 3).map(m => esc(place(m.other))).join(', ')}</b> (the ↑ tags).` : ' None of these has seen a big schedule increase yet, so they are open pitches.');
 }
 
@@ -217,7 +220,7 @@ function nextYear(m) {
 function explain(c) {
   const m = c.m;
   if (m.miles < 200) return `It is only ${n0.format(m.miles)} miles. Most people drive or take the train, and those who fly are connecting onward, so a nonstop would compete with the car, not with other airlines.`;
-  if (c.served) return `${n0.format(m.pdew)} local travellers a day each way against ${n0.format(m.seats_study)} nonstop seats: ${pct(c.fill)} of the seats before any connecting passenger boards. ${c.fill >= .8 ? 'That is a full plane on local demand alone, so more frequency or a bigger aircraft is the case to make.' : 'There is still room on the flights already flying.'}`;
+  if (c.served) return `${n0.format(m.pdew)} local travelers a day each way against ${n0.format(m.seats_study)} nonstop seats: ${pct(c.fill)} of the seats before any connecting passenger boards. ${c.fill >= .8 ? 'That is a full plane on local demand alone, so more frequency or a bigger aircraft is the case to make.' : 'There is still room on the flights already flying.'}`;
   return `${n0.format(m.pdew)} passengers a day each way already make this trip with a connection, paying ${usd(m.fare)}. At 80% full that supports ${VERDICT[m.verdict].plan}.`;
 }
 function game() {
@@ -276,7 +279,7 @@ function stats() {
   const a = D.airports.find(x => x[0] === code), [, od, , seg, nonstops, conn, gaps] = a;
   $('#stats').innerHTML = [
     [big(od), 'local trips a year, domestic'], [n0.format(nonstops), 'domestic nonstop markets'],
-    [conn ? big(conn) : '–', 'connecting passengers a year, est.'], [n0.format(unserved().filter(m => LAUNCH.has(m.verdict)).length), 'markets with demand for a nonstop and none'],
+    [conn ? big(conn) : '–', 'connecting passengers a year, est.'], [n0.format(ready().length), 'markets with demand for a nonstop and none today'],
   ].map(([b, t]) => `<div class="stat glass"><b>${b}</b><span>${t}</span></div>`).join('');
   const q = D.demand.quarters;
   $('#period').textContent = `Demand: DB1B ${String(q[0]).slice(0, 4)} Q${String(q[0]).slice(4)} to ${String(q[1]).slice(0, 4)} Q${String(q[1]).slice(4)}, the latest year BTS has published. Schedules: T-100, the same 12 months and the year to ${months(D.supply_now.to)}.`;

@@ -22,6 +22,8 @@ const server=http.createServer((req,res)=>{
   for(const id of ['c1','c2','c3','c4'])assert.ok(await p.locator('#'+id+' svg, #'+id+' .empty').count(),id)
   assert.match(await p.locator('#t1').innerText(),/PHL/)
   assert.equal(await p.locator('#stats .stat').count(),4)
+  // the same count as the presentation's answer slide: no nonstop today, enough for several a week
+  assert.equal((await p.locator('#stats .stat').nth(3).innerText()).replace(/\s+/g,' '),'7 markets with demand for a nonstop and none today')
   // hover tooltip
   await p.locator('#c1 .hit').first().hover()
   assert.match(await p.locator('#tip').innerText(),/Passengers a day each way/)

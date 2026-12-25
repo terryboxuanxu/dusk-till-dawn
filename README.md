@@ -1,41 +1,67 @@
 # Dusk Till Dawn
 
-**Where should an airport fly next?** A route opportunity study for 283 US airports, built from one year of BTS ticket (DB1B Market) and flight (T-100 Domestic Segment) data, with Philadelphia (PHL) as the case study. The analysis page (`analysis.html`) shows three findings for any airport: demand with no nonstop, nonstops that local travellers alone could fill, and markets where one airline sets the price. A short game asks you to make the planner's call, and a backtest checks the rule of thumb against routes airlines actually started. [Methods](methods.html) lists data, assumptions, checks and limits.
+**Where should your airport fly next?** A route opportunity study for any of 283 US airports, built from public US DOT ticket and flight data and told as a 12-slide interactive presentation. Philadelphia (PHL) is the case study.
 
-The home page (`index.html`) is a desktop presentation on one globe, for any of the 283 US airports (PHL by default; `?origin=SMF` links another, and the city in the title or the airport button opens a picker). Eleven slides explain the problem: the question, demand from tickets, nonstops from flights flown, the largest market with no nonstop, the ten largest, the rule of thumb worked through on a seat map and a week of flights, a fare premium, the backtest, the limits and a hand-off to the globe and the analysis. One wheel or trackpad gesture, an arrow key or a swipe moves one slide; `F` presents full screen and `/` opens the airport picker. `story/story.js` builds each slide's copy, camera and charts from the analysis JSON and animates them with GSAP (core and Observer, in `vendor/`, see `vendor/README.md`). `story/globe.js` draws the Earth with the planner globe's shader (`earth/sphere.js`). With reduced motion on, each slide shows its finished view. Old `?airport=` links open the analysis, and old trip links open the globe.
+**[Open the presentation](https://terryboxuanxu.github.io/dusk-till-dawn/)** · [Analysis](https://terryboxuanxu.github.io/dusk-till-dawn/analysis.html) · [Methods](https://terryboxuanxu.github.io/dusk-till-dawn/methods.html) · [SQL](analysis/sql)
 
-The analysis is SQL run with DuckDB: `analysis/sql/01_*.sql` to `07_*.sql`. Rebuild the data with `python analysis/build.py --db1b <four DB1B Market zips> --t100 <T-100 zips>` (see Methods for the downloads).
+[![The presentation for Philadelphia: the answer first, three routes drawn on the globe](media/deck.gif)](https://terryboxuanxu.github.io/dusk-till-dawn/)
 
-The earlier globe and window-seat planner (`earth/`) is no longer in the navigation; old trip and share links still open it:
+## The answer for Philadelphia
 
-- **Route gaps** ("Where should PHL fly next?" under the search button) draws the study on the globe: thin lines are today's nonstops from the chosen airport, glowing dashes are the ten largest markets with travellers but no nonstop. Hover for the numbers, tap a dash to search that route. Searched routes inside the study show a one-line route insight above the results. `earth/insight.js` reads the same JSON as the analysis page.
-- **Find flights** compares modelled direct, one-stop and two-stop paths. Trips start at a US airport; destinations are open, and the return leg still works. Search by hub, edit layovers, sort by time or cost and expand a path for local times. Your quotes in USD stay in this tab. Historical costs are US market averages. Separate leg averages are added for an illustrative comparison only.
-- **Compare departure times** simulates the trip on the selected day. Each leg has its own aircraft, daylight and seat preview. Click the aircraft to inspect its flight deck and open the manufacturer's drawing.
-- **Seat map** offers typical layouts with estimated alignment and a three-seat comparison. Galleys, lavatories, bars, closets and stairs follow a typical cabin layout for each type in `earth/lopa.js` and `earth/interiors.js`. Public reference links are in Layout notes. Seat rows, the seat map and window alignment all read that one layout. They are typical positions, not any one airline's monuments. Window view shows the sky and ground from the chosen seat. My seat returns to the original selection. Clicking another window selects its adjacent row.
-- **Home globe** supports drag, zoom and double-click to recenter. Clear either airport to hide all route marks. The globe uses illustrative lighting. Flight comparisons use the travel date and local time.
+Seven markets from PHL have enough travelers for a nonstop several times a week or more, and no nonstop today. The three largest:
 
-Old `flight/` and `network/` links and home page share links redirect to `earth/` and keep their `?flight=` route. Home page links with `?airport=` open the analysis.
+| Market | Travelers a day each way | Ticket spend a year | Top seller | Enough for |
+|---|---:|---:|---|---|
+| Sacramento (SMF), 2,458 mi | 98 | $23M | American, 39% | Several flights a week |
+| Honolulu (HNL), 4,920 mi | 98 | $39M | American, 56% | Several flights a week |
+| Santa Ana (SNA), 2,380 mi | 82 | $22M | American, 63% | Several flights a week |
 
-Run locally from this folder:
+Almost everyone in these markets connects today. American, which runs a hub at PHL, already sells the most tickets in all three. Pick any other US airport in the presentation, or link one with `?origin=SMF`, and every number rebuilds from the same data.
+
+## How it works
+
+1. **Demand.** BTS DB1B Market, a 10% sample of US airline tickets (July 2024 to June 2025), gives local trips between every pair of airports, however many connections they took. The unit is passengers a day each way (PDEW).
+2. **Supply.** BTS T-100 Domestic Segment gives every nonstop flown, by month, in the same year and in the latest 12 months (October 2025 to September 2026).
+3. **The gap.** Markets over 200 miles away with fewer than one nonstop a week.
+4. **Rule of thumb.** PDEW × 7 ÷ (seats × 80% load factor) = flights a week, with 160 seats, 190 over 2,500 miles, or a 76-seat regional jet up to 1,200 miles. The verdict is daily, several a week (three or more), weekly or seasonal, or not yet.
+5. **Ticket spend.** PDEW × 2 × 365 × the average fare: the size of a market in what travelers paid, not airline revenue.
+
+The SQL runs in DuckDB: [`analysis/sql`](analysis/sql) files `01` to `07`, run in order by [`analysis/build.py`](analysis/build.py). Every definition and assumption is on the [Methods page](https://terryboxuanxu.github.io/dusk-till-dawn/methods.html).
+
+## Does the rule work?
+
+A backtest across every US market with no nonstop in the ticket year: of the markets the rule rated daily-sized, 17.5% had a nonstop in the latest 12 months, against 0.3% of those rated not yet. They were 59 times as likely to get one. Most still have none: demand is necessary, not sufficient. A second check compares DB1B with T-100 at PHL to estimate how much of its traffic is connecting.
+
+## What it cannot tell you
+
+- **Airport, not catchment.** People near Philadelphia who drive to EWR, BWI or ABE count at those airports.
+- **A 10% sample.** Small markets are noisy, so the study only flags routes with real volume.
+- **No stimulation or connecting flow.** A new nonstop usually grows its market, and hub flights carry connecting passengers. Both would raise the verdicts.
+- **No airline economics.** Aircraft, crews, hub strategy and competitors decide whether a route opens.
+- **Domestic only.**
+
+## Reproduce
+
+1. Download four quarters of DB1B Market from [BTS PREZIP](https://www.transtats.bts.gov/PREZIP/) and T-100 Domestic Segment for the matching years (the fields are listed on the Methods page).
+2. Build the data and serve the site:
 
 ```sh
+pip install duckdb
+python analysis/build.py --db1b Origin_and_Destination_Survey_DB1BMarket_*.zip --t100 t100_*.zip
 python -m http.server 8000
 ```
 
-then open http://localhost:8000/ for the presentation or http://localhost:8000/analysis.html for the analysis.
+Then open http://localhost:8000/. With Node, Playwright and pngjs, `node tests/story.cjs` checks the presentation and `node tests/analysis.cjs` the analysis and methods pages. Screenshots go to `test-results/`.
 
-## Data and scope
+## How it was made
 
-The project began with the 2026 #30DayMapChallenge. The current planner uses an expanded scheduled-service airport directory, BTS historical data, and a separate simulation model. See [credits, licenses and data regeneration](CREDITS.md). The public build sends no live fare queries. See [connection coverage](docs/connections.md). Planned departures and arrivals are illustrative. Real routings, seats and aircraft vary.
+Terry Boxuan Xu set the question, the scope and the case study, and reviewed every result. The code, including the SQL pipeline and this site, was written with Claude, an AI coding assistant. The presentation uses [GSAP](https://gsap.com) and a WebGL globe.
 
-## Verification
+## Repository
 
-Run `node tests/network.mjs` with Node 22.12+ for airport coverage and transfer times. With Node, Playwright, pngjs and Chrome available, run `node tests/story.cjs` for the home page presentation, `node tests/analysis.cjs` for the analysis pages and `node tests/gaps.cjs` for route gaps on the globe, then `node tests/routes.cjs`, `node tests/planner.cjs`, `node tests/recovery.cjs` and `node tests/poster.cjs` for the globe and seat planner. Screenshots go to `test-results/` or the directory set in SCREEN_DIR. These checks run against a local server.
+- `index.html`, `story/`: the presentation
+- `analysis.html`, `analysis/`: the analysis page, the SQL, the build script and the published data
+- `methods.html`: definitions, checks and limits
+- `earth/`: an earlier globe flight planner that started with the 2026 #30DayMapChallenge. It is no longer linked from the site, and old trip links (`?flight=`) still open it. Its checks are `tests/routes.cjs`, `planner.cjs`, `recovery.cjs`, `poster.cjs`, `gaps.cjs` and `network.mjs`.
 
-Created by Terry Boxuan Xu.
-
-## Sharing and recovery
-
-A link such as [JFK to London](https://terryboxuanxu.github.io/dusk-till-dawn/earth/index.html?flight=JFK-LHR&seat=0.AA.B789-Y-32A#earth) encodes the leg, carrier, aircraft, cabin and seat. Cabin layouts are illustrative. An out-of-range row is moved to a valid row and the URL is updated. Preferences survive only where browser storage is available.
-
-[Imagery processing notes](earth/README.md). Use debug=1 only to inspect the building counter.
+Data: US DOT Bureau of Transportation Statistics (DB1B Market and T-100 Domestic Segment), US government public data. Earth imagery: NASA Blue Marble and Black Marble, with clouds from Solar System Scope (CC BY 4.0). Full sources and licenses are in [CREDITS.md](CREDITS.md).

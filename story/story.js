@@ -2,7 +2,7 @@
 // view and the charts play as each slide arrives. Every number comes from the same JSON as the
 // analysis page, for any of the 283 US airports in the study (PHL by default, ?origin=CODE to share).
 // GSAP tweens the globe, text and charts; GSAP Observer turns touch swipes into slide changes.
-import {createGlobe} from './globe.js?v=3';
+import {createGlobe} from './globe.js?v=4';
 
 const {gsap, Observer} = window;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,6 +20,9 @@ const VERDICTS = {
   'weekly or seasonal': 'Enough for a weekly or seasonal flight.',
   'not yet': 'Not enough for a regular nonstop yet.',
 };
+// Verdicts that justify pitching a new nonstop, and short labels for the answer table.
+const LAUNCH = new Set(['daily mainline', 'daily regional jet', 'several a week']);
+const SHORT = {'daily mainline': 'daily nonstop', 'daily regional jet': 'daily regional jet', 'several a week': 'several a week', 'weekly or seasonal': 'weekly or seasonal', 'not yet': 'not enough yet'};
 // The lower 48, so national slides frame the whole country.
 const US = [[-124.6, 48.4], [-122.4, 37.8], [-117.1, 32.6], [-97.4, 25.9], [-80.2, 25.2], [-81, 31], [-67, 44.8], [-95, 49]].map(([lon, lat]) => ({lon, lat}));
 const rad = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -55,6 +58,11 @@ function model(code, ap) {
   const focus = open[0] || null, sized = open.filter(m => m.pdew >= 3);
   const gaps = sized.slice(0, 10);
   if (focus && !gaps.includes(focus)) gaps.unshift(focus);
+  // The answer: markets beyond driving distance with no nonstop today whose travelers could fill a
+  // plane several times a week or more, largest first (the analysis page counts the same set).
+  // Fewer than three? The next largest markets with no nonstop fill the table, marked as not ready.
+  const launch = markets.filter(m => m.status_now === 'none' && m.miles >= A.drive_miles && LAUNCH.has(m.verdict)).sort(byP);
+  const picks = [...launch.slice(0, 3), ...sized.filter(m => !LAUNCH.has(m.verdict)).slice(0, Math.max(0, 3 - launch.length))];
   // The rule of thumb, worked through for the largest unserved market (or the largest market if none).
   const subject = focus || served[0] || markets[0];
   let rule = null;
@@ -68,7 +76,7 @@ function model(code, ap) {
   const one = big.filter(m => m.status_now !== 'none' && m.fare_index >= 1.3 && m.top_share >= .8).sort(byP)[0];
   const high = one ? null : big.slice().sort((a, b) => b.fare_index - a.fare_index)[0];
   const premium = one || (high && high.fare_index >= 1.15 ? high : null);
-  return {code, city: city(code), markets, stat, served, open, focus, sized, gaps, rule, premium, fareMode: one ? 'one' : premium ? 'high' : 'flat'};
+  return {code, city: city(code), markets, stat, served, open, focus, sized, gaps, launch, picks, rule, premium, fareMode: one ? 'one' : premium ? 'high' : 'flat'};
 }
 
 /* ---------- Text ---------- */
@@ -99,6 +107,23 @@ function set(k, v, count) {
   }
 }
 const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+const cap = s => s[0].toUpperCase() + s.slice(1), num = n => WORDS[n] || n0(n);
+// Ticket spend as [value, decimals, unit]: $23M, $4.3M, $640K.
+const money = v => v >= 1e9 ? [v / 1e9, 1, 'B'] : v >= 1e7 ? [v / 1e6, 0, 'M'] : v >= 1e6 ? [v / 1e6, 1, 'M'] : [v / 1e3, 0, 'K'];
+const READY = 'the travelers for a nonstop several times a week or more';
+
+// The answer table: market, travelers a day each way, ticket spend a year, top seller.
+function answer() {
+  const box = $('#picks');
+  box.hidden = !D.picks.length;
+  $('ol', box).innerHTML = D.picks.map(m => {
+    const who = carrier(m.top_carrier), p = m.pdew, pd = p < 10 ? 1 : 0, spend = m.fare ? money(m.pdew * 2 * 365 * m.fare) : null;
+    return `<li class="anim${LAUNCH.has(m.verdict) ? '' : ' watch'}"><span class="mk"><b>${esc(city(m.other))}<em>${m.other}</em></b><small>${n0(m.miles)} miles · ${SHORT[m.verdict] || esc(m.verdict)}</small></span>` +
+      `<span class="num"><span data-count="${p}" data-dec="${pd}">${nf(pd).format(p)}</span><span class="sr"> travelers a day each way</span></span>` +
+      `<span class="num">${spend ? `$<span data-count="${spend[0]}" data-dec="${spend[1]}">${nf(spend[1]).format(spend[0])}</span>${spend[2]}<span class="sr"> in tickets a year</span>` : '–'}</span>` +
+      `<span class="who">${who ? `<b>${esc(who)}</b> ${n0(m.top_share * 100)}%<span class="sr"> of tickets</span>` : '–'}</span></li>`;
+  }).join('');
+}
 
 function fill() {
   const {code, stat, focus, rule, premium} = D, place = D.city, A = idx.assumptions;
@@ -109,6 +134,23 @@ function fill() {
   set('demand', `${MONTHS[(q(q1) - 1) * 3]} ${y(q1)} to ${MONTHS[q(q2) * 3 - 1]} ${y(q2)}`);
   const [sy, sm] = idx.supply_now.from.split('-').map(Number), [ty, tm] = idx.supply_now.to.split('-').map(Number);
   set('supply', `${MONTHS[sm - 1].slice(0, 3)} ${sy} to ${MONTHS[tm - 1].slice(0, 3)} ${ty}`);
+
+  // The answer, first
+  const L = D.launch.length;
+  if (L) {
+    const shown = Math.min(L, 3), rest = D.picks.length - shown;
+    set('ans-title', `${cap(WORDS[shown])} nonstop${shown > 1 ? 's' : ''} ${place} should pitch to airlines.`);
+    set('ans-body', L > 3
+      ? `${cap(num(L))} markets have ${READY}, and no nonstop today. These are the three largest.`
+      : `${L === 1 ? 'One market has' : `${cap(num(L))} markets have`} ${READY}, and no nonstop today.${rest ? ` The next largest ${rest > 1 ? 'are' : 'is'} not there yet.` : ''}`);
+  } else if (D.picks.length) {
+    set('ans-title', `No market from ${place} is ready for a new nonstop yet.`);
+    set('ans-body', 'None of its markets without a nonstop has the travelers for one several times a week. These come closest.');
+  } else {
+    set('ans-title', `Every market from ${place} with real volume already has a nonstop.`);
+    set('ans-body', 'The case to make here is more seats on the routes that already fly. The analysis page ranks the fullest ones.');
+  }
+  answer();
 
   // 1 · Demand and 2 · Supply
   const t = stat.od_trips;
@@ -128,16 +170,19 @@ function fill() {
     set('gap-body', `There is no regular nonstop. ${how}${focus.fare ? `, and they pay $${n0(focus.fare)} on average` : ''}.`);
   } else {
     set('gap-title', `Every market from ${place} with real volume already has a nonstop.`);
-    set('gap-body', 'Beyond driving distance, every destination travellers choose is served at least weekly.');
+    set('gap-body', 'Beyond driving distance, every destination travelers choose is served at least weekly.');
   }
   const others = D.sized.filter(m => m !== focus).map(m => city(m.other)), k = D.sized.length;
   set('gaps-kicker', focus ? `Not only ${city(focus.other)}` : 'The largest gaps');
   if (k >= 2) {
     set('gaps-title', `The ${k >= 10 ? 'ten' : WORDS[k]} largest markets from ${code} with no nonstop.`);
-    const shown = others.slice(0, 5);
-    set('gaps-body', `${others.length > 5 ? shown.join(', ') + ' and more' : list(shown)}. Each dashed line already has travellers. What it lacks is a flight.`);
+    // Tie the ten largest back to the answer: how many of them clear the bar for a nonstop.
+    const shown = others.slice(0, 5), tie = L && D.launch.every(m => D.gaps.includes(m))
+      ? `${L === D.gaps.length ? `All ${num(L)} have` : L === 1 ? 'One of them has' : `${cap(num(L))} of them have`} ${READY}.`
+      : 'Each dashed line already has travelers. What it lacks is a flight.';
+    set('gaps-body', `${others.length > 5 ? shown.join(', ') + ' and more' : list(shown)}. ${tie}`);
   } else {
-    set('gaps-title', focus ? `Beyond ${city(focus.other)}, no market from ${code} has three travellers a day without a nonstop.` : `No market from ${code} has three travellers a day without a nonstop.`);
+    set('gaps-title', focus ? `Beyond ${city(focus.other)}, no market from ${code} has three travelers a day without a nonstop.` : `No market from ${code} has three travelers a day without a nonstop.`);
     set('gaps-body', 'Most of its demand is already served, or too thin for a regular flight.');
   }
 
@@ -157,11 +202,11 @@ function fill() {
     const pc = city(premium.other), who = carrier(premium.top_carrier);
     set('fare-kicker', D.fareMode === 'one' ? '5 · When one airline sets the price' : '5 · Where fares run high');
     set('fare-title', `${code}–${pc} costs ${n0((premium.fare_index - 1) * 100)}% more than US routes of similar length.`);
-    set('fare-body', `Travellers pay $${n0(premium.fare)} for ${n0(premium.miles)} miles${who ? `, and ${who} sells ${n0(premium.top_share * 100)}% of the tickets` : ''}.`);
+    set('fare-body', `Travelers pay $${n0(premium.fare)} for ${n0(premium.miles)} miles${who ? `, and ${who} sells ${n0(premium.top_share * 100)}% of the tickets` : ''}.`);
   } else {
     set('fare-kicker', '5 · Fares by distance');
     set('fare-title', `Fares from ${code} sit close to the US average.`);
-    set('fare-body', `No market with ten or more travellers a day costs over 15% more than US routes of similar length.`);
+    set('fare-body', `No market with ten or more travelers a day costs over 15% more than US routes of similar length.`);
   }
   set('curve-n', n0(idx.fare_curve.n));
   const bt = Object.fromEntries(idx.backtest.map(([v, n, k]) => [v, k / n]));
@@ -327,14 +372,16 @@ function keys() {
   const supply = fit([o, ...D.served.slice(0, 30).flatMap(route)]);
   const gapsPts = D.gaps.flatMap(route), net = [o, ...D.served.slice(0, 25).flatMap(route), ...gapsPts];
   const focus = D.focus ? [o, ...route(D.focus)] : [o, ...gapsPts];
+  const picks = D.picks.flatMap(route);
   const rule = D.rule ? [o, ...route(D.rule.m)] : focus;
   const premium = D.premium ? [o, ...route(D.premium)] : net;
   const nation = fit([...US, o], wide);
   const final = fit(net);
   final.R *= .88;
-  const base = {spin: 0, phl: 1, dem: 1, demA: 0, ns: 1, nsA: .3, smf: 0, gaps: 1, gapsA: 1, ind: 0, dim: 0, minX: .43};
+  const base = {spin: 0, phl: 1, dem: 1, demA: 0, ns: 1, nsA: .3, smf: 0, gaps: 1, gapsA: 1, ind: 0, pick: 0, dim: 0, minX: .43};
   return [
     {...base, lon: o.lon - 8, lat: -34, R: 1.2, cx: .5, cy: 1.9, phl: 0, dem: 0, ns: 0, gaps: 0, demA: 1, nsA: 1},
+    {...base, ...fit(picks.length ? [o, ...picks] : [o], {...wide, x1: .9, rMax: 2.3}), dem: 0, ns: 0, gaps: 0, pick: 1, minX: .52},
     {...base, ...fit([o], {rMax: 1.45}), dem: 0, ns: 0, gaps: 0},
     {...base, ...demand, ns: 0, gaps: 0, demA: 1},
     {...base, ...supply, gaps: 0, demA: .3, nsA: 1},
@@ -350,7 +397,8 @@ function keys() {
 
 function routes() {
   const premium = D.premium && {code: D.premium.other, label: `${city(D.premium.other)} · $${n0(D.premium.fare)}`};
-  globe.routes({origin: D.code, city: D.city, at, markets: D.markets, nonstops: D.served, gaps: D.gaps, focus: D.focus && {code: D.focus.other, label: city(D.focus.other)}, premium});
+  const picks = D.picks.map(m => ({code: m.other, label: city(m.other), ready: LAUNCH.has(m.verdict)}));
+  globe.routes({origin: D.code, city: D.city, at, markets: D.markets, nonstops: D.served, gaps: D.gaps, focus: D.focus && {code: D.focus.other, label: city(D.focus.other)}, premium, picks});
 }
 
 // The star field drifts a little as the camera turns.
@@ -372,7 +420,7 @@ function draw() {
   stars.style.backgroundPosition = `${(-(S.lon + S.spin) * 6).toFixed(1)}px ${(S.lat * 6 - S.cy * 120).toFixed(1)}px`;
 }
 
-const GROW = {dem: 2.4, ns: 2.2, gaps: 2, smf: 1.6, ind: 1.4};
+const GROW = {dem: 2.4, ns: 2.2, gaps: 2, smf: 1.6, ind: 1.4, pick: 1.8};
 const CAMERA = ['lat', 'R', 'cx', 'cy', 'dim', 'phl', 'demA', 'nsA', 'gapsA', 'minX'];
 const tweens = {};
 function fly(i, {fromBelow = false} = {}) {
@@ -404,9 +452,9 @@ function play(fn, duration, delay, ease = 'power1.inOut') {
   plays.push(gsap.to(o, {p: 1, duration, delay, ease, onUpdate: () => fn(o.p)}));
 }
 const enterHooks = {
-  6: () => { play(charts.seats, 1.4, .7); play(charts.week, 1.1, 1.7, 'power2.out') },
-  7: () => play(charts.fares.set, 2.4, .55, 'none'),
-  8: () => play(charts.backtest, 1.8, .55, 'none'),
+  7: () => { play(charts.seats, 1.4, .7); play(charts.week, 1.1, 1.7, 'power2.out') },
+  8: () => play(charts.fares.set, 2.4, .55, 'none'),
+  9: () => play(charts.backtest, 1.8, .55, 'none'),
 };
 function counters(slide) {
   for (const el of $$('[data-count]', slide)) {
@@ -616,7 +664,7 @@ async function start() {
   const m = /^#slide-(\d+)$/.exec(location.hash), first = m ? clamp(+m[1] - 1, 0, N - 1) : 0;
   html.classList.add('ready');
   if (first) { Object.assign(S, K[first]); S.lon = K[first].lon }
-  else Object.assign(S, K[0], {dem: 0, ns: 0, gaps: 0, smf: 0, ind: 0});
+  else Object.assign(S, K[0], {dem: 0, ns: 0, gaps: 0, smf: 0, ind: 0, pick: 0});
   await go(first, {intro: !first});
 }
 

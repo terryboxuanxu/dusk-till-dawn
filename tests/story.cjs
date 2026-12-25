@@ -12,6 +12,9 @@ const server=http.createServer((req,res)=>{
 })
 const D=JSON.parse(fs.readFileSync(path.join(root,'analysis/data/index.json')))
 const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntries(D.columns.map((k,i)=>[k,r[i]]))}
+// Markets with no nonstop today that could fill a plane several times a week or more: the answer slide.
+const LAUNCH=new Set(['daily mainline','daily regional jet','several a week'])
+const ready=code=>{const a=JSON.parse(fs.readFileSync(path.join(root,`analysis/data/ap/${code}.json`)));return a.markets.map(r=>Object.fromEntries(a.columns.map((k,i)=>[k,r[i]]))).filter(m=>m.status_now==='none'&&m.miles>=200&&LAUNCH.has(m.verdict)).sort((a,b)=>b.pdew-a.pdew)}
 ;(async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r))
  const base='http://127.0.0.1:'+server.address().port+'/'
@@ -46,9 +49,15 @@ const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntr
    assert.equal(await k(page,'f-pdew'),'98')
    assert.match(await k(page,'gap-title'),/about 98 people fly between Philadelphia and Sacramento/)
    assert.match(await k(page,'fare-title'),/^PHL–Indianapolis costs 38% more/)
+   // the answer comes second, and the ten largest gaps say how many of them clear the bar
+   assert.equal(await k(page,'ans-title'),'Three nonstops Philadelphia should pitch to airlines.')
+   assert.equal(ready('PHL').length,7)
+   assert.equal(await k(page,'ans-body'),'Seven markets have the travelers for a nonstop several times a week or more, and no nonstop today. These are the three largest.')
+   assert.deepEqual(await page.locator('#picks .mk em').allTextContents(),ready('PHL').slice(0,3).map(m=>m.other))
+   assert.match(await k(page,'gaps-body'),/Seven of them have the travelers for a nonstop several times a week or more\.$/)
    const n=await page.locator('.slide').count()
-   assert.equal(n,11)
-   assert.equal(await page.locator('.dots button').count(),11)
+   assert.equal(n,12)
+   assert.equal(await page.locator('.dots button').count(),12)
    await settle(page,reduce)
    for(let i=0;i<n;i++){
     if(i){await page.keyboard.press('ArrowRight');await page.waitForFunction(i=>document.documentElement.dataset.slide===String(i),i)}
@@ -60,17 +69,24 @@ const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntr
     assert.ok(box.bottom<=900&&box.top>=0,`slide ${i} card inside the window`)
     assert.equal(await page.locator('.counter b').innerText(),String(i+1))
     await page.screenshot({path:path.join(out,`story-${i}-${tag}.jpg`),quality:82})
-    if(i===6){
+    if(i===1){
+     const rows=(await page.locator('#picks li').allInnerTexts()).map(t=>t.replace(/\s+/g,' ').trim())
+     assert.equal(rows.length,3)
+     assert.match(rows[0],/^Sacramento ?SMF 2,458 miles · several a week 98 travelers a day each way \$23M in tickets a year American 39% of tickets$/)
+     assert.match(rows[1],/^Honolulu ?HNL .* 98 travelers .* \$39M .* American 56%/)
+     assert.match(rows[2],/^Santa Ana ?SNA .* 82 travelers .* \$22M .* American 63%/)
+    }
+    if(i===7){
      assert.equal(await page.locator('[data-seat]').innerText(),'128')
      assert.equal(await page.locator('.seat').count(),160)
      assert.equal(await k(page,'f-flights'),'5.4')
     }
-    if(i===8)assert.equal(await page.locator('.bar [data-to]').first().innerText(),'17.5')
+    if(i===9)assert.equal(await page.locator('.bar [data-to]').first().innerText(),'17.5')
    }
-   assert.equal(new URL(page.url()).hash,'#slide-11')
+   assert.equal(new URL(page.url()).hash,'#slide-12')
    // past the end nothing happens; Home goes back to the title
    await page.keyboard.press('ArrowRight');await settle(page,reduce)
-   assert.equal(await slide(page),10)
+   assert.equal(await slide(page),11)
    await page.keyboard.press('Home');await page.waitForFunction(()=>document.documentElement.dataset.slide==='0');await settle(page,reduce)
    // one wheel gesture, however many events, moves one slide
    // a trackpad swipe with its momentum tail: 90 events, 16 ms apart, fading out
@@ -101,6 +117,8 @@ const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntr
    assert.equal(await page.locator('h1').innerText().then(t=>t.replace(/\s+/g,' ').trim()),'Where should Sacramento fly next?')
    assert.equal(await page.title(),'Where should Sacramento fly next? · Dusk Till Dawn')
    assert.match(await k(page,'gap-title'),/Sacramento and Boston/)
+   assert.equal(await k(page,'ans-title'),'Three nonstops Sacramento should pitch to airlines.')
+   assert.match(await k(page,'ans-body'),new RegExp('^'+ready('SMF').length+' markets have the travelers'))
    assert.equal(await k(page,'nonstops'),String(stat('SMF').nonstops))
    assert.match(await page.locator('.nav [data-k="analysis-link"]').getAttribute('href'),/analysis\.html\?airport=SMF/)
    await page.screenshot({path:path.join(out,'story-smf-0.jpg'),quality:82})
@@ -122,7 +140,8 @@ const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntr
 
   // Small and island airports, deep links, unknown codes, a short screen
   for(const [query,check] of [
-   ['?origin=BET',async page=>assert.match(await k(page,'city'),/Bethel/)],
+   ['?origin=BET',async page=>{assert.match(await k(page,'city'),/Bethel/);assert.equal(await k(page,'ans-title'),'No market from Bethel is ready for a new nonstop yet.');assert.equal(await page.locator('#picks li.watch').count(),2)}],
+   ['?origin=DEN',async page=>{assert.equal(await k(page,'ans-title'),'One nonstop Denver should pitch to airlines.');assert.equal(await page.locator('#picks li').count(),3);assert.equal(await page.locator('#picks li.watch').count(),2)}],
    ['?origin=GUM#slide-6',async page=>{assert.equal(await slide(page),5);assert.equal(await k(page,'code'),'GUM')}],
    ['?origin=PBI#slide-4',async page=>{assert.equal(await slide(page),3);assert.equal(await k(page,'code'),'PBI')}],
    ['?origin=XYZ',async page=>assert.equal(await k(page,'code'),'PHL')],
@@ -130,19 +149,19 @@ const stat=code=>{const r=D.airports.find(a=>a[0]===code);return Object.fromEntr
    const page=await open(query)
    await page.waitForTimeout(2000)
    await check(page)
-   for(let i=0;i<10;i++){await page.keyboard.press('ArrowRight');await page.waitForTimeout(1150)}
-   assert.equal(await slide(page),10)
+   for(let i=0;i<11;i++){await page.keyboard.press('ArrowRight');await page.waitForTimeout(1150)}
+   assert.equal(await slide(page),11)
    await page.close()
   }
   {
    const page=await open('',{width:1280,height:720})
-   for(let i=0;i<11;i++){
+   for(let i=0;i<12;i++){
     if(i){await page.keyboard.press('ArrowRight');await page.waitForFunction(i=>document.documentElement.dataset.slide===String(i),i)}
     await page.waitForTimeout(1300)
     const r=await page.locator('.slide.on .card').evaluate(el=>{const b=el.getBoundingClientRect();return [b.top,b.bottom,b.right]})
     assert.ok(r[0]>=56&&r[1]<=716,`slide ${i} fits a 1280×720 screen (${r.map(Math.round)})`)
    }
-   await page.screenshot({path:path.join(out,'story-10-1280x720.jpg'),quality:82})
+   await page.screenshot({path:path.join(out,'story-11-1280x720.jpg'),quality:82})
    await page.close()
   }
   assert.deepEqual(errors,[])

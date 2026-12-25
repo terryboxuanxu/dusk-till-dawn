@@ -8,7 +8,14 @@
   <meta name="description" content="A route opportunity study for any US airport, built from one year of BTS ticket (DB1B) and flight (T-100) data. Philadelphia is the case study.">
   <meta property="og:title" content="Where should PHL fly next?">
   <meta property="og:description" content="Unserved markets, thin schedules and one-airline fares for 283 US airports, from public BTS data.">
-  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/earth/assets/atlantic.webp">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dusk Till Dawn">
+  <meta property="og:url" content="https://terryboxuanxu.github.io/dusk-till-dawn/analysis.html">
+  <meta property="og:image" content="https://terryboxuanxu.github.io/dusk-till-dawn/media/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The answer slide: three nonstops Philadelphia should pitch to airlines, to Sacramento, Honolulu and Santa Ana, drawn on a globe.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="analysis/style.css?v=2">
   <link rel="preload" href="analysis/data/index.json?v=20261217" as="fetch" crossorigin>
 </head>
@@ -40,7 +47,7 @@
     <section class="finding" aria-labelledby="f1">
       <header>
         <p class="kicker">Finding 1 · Demand with no nonstop</p>
-        <h2 id="f1">Travellers already making the trip, one connection at a time</h2>
+        <h2 id="f1">Travelers already making the trip, one connection at a time</h2>
         <p>Markets with no nonstop at least weekly during the study year, ranked by local passengers a day each way. The dashed lines show what that demand could fill on its own at 80% full.</p>
       </header>
       <div class="panel glass">
@@ -53,7 +60,7 @@
     <section class="finding" aria-labelledby="f2">
       <header>
         <p class="kicker">Finding 2 · Thin schedules</p>
-        <h2 id="f2">Nonstops that local travellers alone could fill</h2>
+        <h2 id="f2">Nonstops that local travelers alone could fill</h2>
         <p>Existing nonstops where local demand is large next to the seats on offer. At a hub, connecting passengers come on top, so these flights are even fuller than shown.</p>
       </header>
       <div class="panel glass">
@@ -67,7 +74,7 @@
       <header>
         <p class="kicker">Finding 3 · Pricing power</p>
         <h2 id="f3">Where one airline sets the price</h2>
-        <p>Average one-way fare against distance. The curve is what a typical US market of that length paid. Markets far above it, sold mostly by one airline, are where a second carrier would be welcomed by travellers and by the airport.</p>
+        <p>Average one-way fare against distance. The curve is what a typical US market of that length paid. Markets far above it, sold mostly by one airline, are where a second carrier would be welcomed by travelers and by the airport.</p>
       </header>
       <div class="panel glass">
         <div class="legend"><span><i class="dot" style="background:var(--s2)"></i>One airline sells 80% or more</span><span><i class="dot" style="background:var(--s1)"></i>Shared market</span><span><i class="rule"></i>US fare curve</span><span>Dot size: passengers</span></div>
@@ -112,6 +119,6 @@
     </footer>
   </div>
   <div id="tip" role="tooltip"></div>
-  <script type="module" src="analysis/app.js?v=2"></script>
+  <script type="module" src="analysis/app.js?v=3"></script>
 </body>
 </html>
